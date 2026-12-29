@@ -13,52 +13,6 @@ const nextConfig: NextConfig = {
 		minimumCacheTTL: 60,
 	},
 
-	// Reduce bundle size by excluding large packages from server
-	serverExternalPackages: [
-		'mysql2',
-		'sharp',
-		'exceljs',
-		'jspdf',
-		'@react-pdf/renderer',
-		'html2canvas',
-		'docxtemplater',
-		'pizzip',
-	],
-
-	// The four PDF routes launch @sparticuz/chromium. The package's JS
-	// resolves from node_modules on Vercel, but it locates its Brotli packs
-	// (bin/chromium.br, bin/swiftshader.tar.br) by relative path at runtime,
-	// and the file tracer drops them because no import graph reaches those
-	// files — the launch then fails with
-	// 'The input directory "/var/task/node_modules/@sparticuz/chromium/bin"
-	// does not exist'. Force-include the package for those routes only.
-	outputFileTracingIncludes: {
-		'/api/admin/quotations/download': [
-			'./node_modules/@sparticuz/chromium/**/*',
-		],
-		'/api/admin/invoices/download': ['./node_modules/@sparticuz/chromium/**/*'],
-		'/api/admin/payment-entries/get-receipt-pdf': [
-			'./node_modules/@sparticuz/chromium/**/*',
-		],
-		'/api/reports/project-activities/download': [
-			'./node_modules/@sparticuz/chromium/**/*',
-		],
-	},
-
-	// Enable compression
-	compress: true,
-
-	// Next buffers every request body when a proxy runs, and silently truncates
-	// it past this limit (default 10 MB). The upload route's own cap is 20 MB of
-	// image bytes — ~28 MB once base64-encoded — so buffer the whole envelope and
-	// let the route's 413 check be the gate instead of a silent truncation.
-	experimental: {
-		proxyClientMaxBodySize: '28mb',
-		// The persisted development cache served old Tailwind CSS with new
-		// client code. Recompile it on restart; keep the production cache.
-		turbopackFileSystemCacheForDev: false,
-	},
-
 	// Optimize for production
 	poweredByHeader: false,
 
@@ -129,12 +83,12 @@ const nextConfig: NextConfig = {
 	// `script-src 'unsafe-inline'` is unavoidable — Next inlines its bootstrap
 	// script — and is contained by `connect-src 'self'` + `img-src 'self'`
 	// (a nonce-CSP would force every page to render dynamically; ADR-0012
-	// rejected it). Development adds `'unsafe-eval'` on top: React/Turbopack
-	// evaluate source URLs to reconstruct callstacks, and without it every dev
+	// rejected it). Development adds `'unsafe-eval'` on top: React
+	// evaluates source URLs to reconstruct callstacks, and without it every dev
 	// session logs a CSP EvalError. Production never gets it — the
 	// security-uploads-headers E2E asserts the eval-free header against a real
 	// production build. HSTS is safe from day one because the app is HTTPS-only
-	// on Vercel; `upgrade-insecure-requests` is a no-op on localhost
+	// on Cloudflare; `upgrade-insecure-requests` is a no-op on localhost
 	// (potentially trustworthy origin).
 	async headers() {
 		return [
@@ -154,7 +108,7 @@ const nextConfig: NextConfig = {
 					{ key: 'Referrer-Policy', value: 'no-referrer' },
 				],
 			},
-			// SEC-02: user content under /uploads is always a server-rasterized PNG
+			// SEC-02: user content under /uploads is always a re-encoded PNG
 			// (see src/app/api/uploads/route.js); never let a browser sniff or render
 			// it inline. Content-Disposition: attachment makes direct navigation
 			// download instead of display; <img> subresource loads are unaffected.

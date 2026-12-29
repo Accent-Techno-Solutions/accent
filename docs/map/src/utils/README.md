@@ -8,7 +8,7 @@ Read the module before trusting its folder. Some files are compatibility code wi
 
 | Concern                            | Start with                                                                                                                                                                                                       | Main callers                                                                                          |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Application database               | [`database.js`](../../../../src/utils/database.js)                                                                                                                                                               | Most API routes and scripts                                                                           |
+| Application database               | [`database.js`](../../../../src/utils/database.js), [`request-scope.ts`](../../../../src/utils/request-scope.ts)                                                                                                 | Most API routes, scripts, and [`worker/index.ts`](../../../../worker/index.ts)                        |
 | Proxy database and admission       | [`proxy-db.ts`](../../../../src/utils/proxy-db.ts), [`session-probe.ts`](../../../../src/utils/session-probe.ts), [`rate-limit-store.ts`](../../../../src/utils/rate-limit-store.ts)                             | [`src/proxy.ts`](../../../../src/proxy.ts)                                                            |
 | Sessions and handler authorization | [`session.ts`](../../../../src/utils/session.ts), [`api-permissions.js`](../../../../src/utils/api-permissions.js), [`server-auth.js`](../../../../src/utils/server-auth.js)                                     | API routes, layouts, [`SessionContext.jsx`](../../../../src/context/SessionContext.jsx)               |
 | Permission checks                  | [`permissions.js`](../../../../src/utils/permissions.js), [`rbac.js`](../../../../src/utils/rbac.js), [`report-permissions.ts`](../../../../src/utils/report-permissions.ts)                                     | Admin, report, and user routes                                                                        |
@@ -19,7 +19,9 @@ Read the module before trusting its folder. Some files are compatibility code wi
 
 ## Data and proxy pools
 
-[`database.js`](../../../../src/utils/database.js) owns the shared `mysql2` pool. Use `withDb()` for one callback and `withTransaction()` for a transaction. `dbConnect()` wraps `release()` against double release. The pool selects `DEV_DB_*`, `STAGING_DB_*`, or `PROD_DB_*` by `NODE_ENV`, supports SSL mode, and can create a missing database.
+[`database.js`](../../../../src/utils/database.js) owns the `mysql2` pool helpers. Use `query()` for one query, `withDb()` for one callback, and `withTransaction()` for a transaction. `dbConnect()` wraps `release()` against double release. The pool selects `DEV_DB_*`, `STAGING_DB_*`, or `PROD_DB_*` by `NODE_ENV`, supports SSL mode, and can create a missing database.
+
+On Cloudflare Workers, [`request-scope.ts`](../../../../src/utils/request-scope.ts) owns one app pool and one proxy pool per request. [`runInDbScope()`](../../../../src/utils/request-scope.ts) closes both after the response body and tracked work settle. Use `trackDbWork()` for work the handler does not await. Plain Node scripts share `globalThis.__dbPool`.
 
 [`proxy-db.ts`](../../../../src/utils/proxy-db.ts) uses a separate lazy pool. The proxy does not share modules or globals with handlers; [ADR-0011](../../../../docs/adr/0011-session-validation-in-proxy-and-handlers.md) records this boundary. A session predicate change must update both pools.
 
@@ -78,7 +80,7 @@ Actual mismatch: payroll working days exclude Sundays and `holiday_master` holid
 - `getHolidaysForMonth()` catches database errors and returns an empty holiday list. A payroll holiday read can silently lose holidays.
 - `numberToWords.ts` is used only by `buildReceiptHTML.ts`; several pages carry local copies.
 - `project-access.ts` treats a member without `member_kind` but with `vendor_id` as external. Do not use it to infer workspace membership: external records match team activity participation only, and a legacy vendor-linked `Project Lead` is never a lead.
-- `logActivity()` trusts `x-forwarded-for` for audit IP. Rate limiting uses the proxy identity instead.
+- `logActivity()` trusts `cf-connecting-ip` for audit IP. Rate limiting uses the proxy identity instead.
 
 ## Targeted notes
 

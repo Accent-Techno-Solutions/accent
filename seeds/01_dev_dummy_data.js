@@ -1,13 +1,13 @@
 /**
  * Dev-only seed — idempotent, never runs in production.
- * Run manually: `npm run seed` or `npm run seed:dev`
+ * Run manually: `pnpm run seed` or `pnpm run seed:dev`
  * Covers: roles_master, users (admin + rahul.sharma), employees, companies,
  *         deliverable_categories, projects (5 with all tabs).
  *
  * This remains an explicit development command. It is never imported by a
  * migration, and scripts/seed.ts refuses staging and production targets.
  */
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { sql } from 'drizzle-orm';
 import {
 	countSeedCompanies,

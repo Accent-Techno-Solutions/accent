@@ -38,14 +38,14 @@ The live Drizzle migration is `drizzle/history/20261115140000_salary_profile_rev
 The original filename, including its `.ts` suffix, remains the stable migration
 ID in `drizzle/history/manifest.json`. The historical callbacks use the Drizzle
 migration runtime; there is no active Knex migration command. On a fresh
-database, `npm run migrate` executes the translated callbacks in manifest
+database, `pnpm run migrate` executes the translated callbacks in manifest
 order. On an existing database, it verifies and imports the exact applied
 `knex_migrations` prefix and records Drizzle hashes without replaying those
 migrations. Unknown or untracked database state fails closed. Preserve the
 existing Knex history tables for audit.
 
 Drizzle owns all future migrations. Generate a change with
-`npm run migrate:make -- --name descriptive_name`, which creates a migration
+`pnpm run migrate:make --name descriptive_name`, which creates a migration
 folder in `drizzle/`. Write and review the forward MariaDB SQL in
 `migration.sql`, then commit it with `snapshot.json`. The partial Drizzle
 schema is not a generation source. Do not use schema push or batch down.
@@ -203,7 +203,7 @@ current CLI limitation, not a reason to hand-edit history.
 ## Cutover order
 
 Application deployment and database migration are separate operations. A build
-or Vercel deployment must never apply a production migration.
+or deployment must never apply a production migration.
 
 1. **Close the write window.** Stop every old salary writer: Salary Profile
    edits, payroll generation and finalization, and any script or integration
@@ -217,13 +217,13 @@ or Vercel deployment must never apply a production migration.
    every overlap, CTC finding and ambiguity, then exercise `--apply` and repeat
    it. Keep this copy isolated with disposable credentials.
 4. **Apply the reviewed migrations to the authorized target** with
-   `npm run migrate:prod` and its configured production environment, only
+   `pnpm run migrate:prod` and its configured production environment, only
    after the operator has explicitly selected that target. To stop at this
    rollout's reviewed historical migration, use its original filename as the
    stable `--through` ID:
 
    ```sh
-   npm run migrate:prod -- --through 20261115140000_salary_profile_revisions.ts
+   pnpm run migrate:prod --through 20261115140000_salary_profile_revisions.ts
    ```
 
    The runner verifies and imports the exact applied Knex prefix without
@@ -231,7 +231,7 @@ or Vercel deployment must never apply a production migration.
    combine migration with a build.
 
 5. **Verify schema and migration status** before deploying dependent code:
-   `npm run migrate:prod:status`, the new columns/tables/indexes, and the
+   `pnpm run migrate:prod:status`, the new columns/tables/indexes, and the
    conservative evidence counts. Confirm existing agreement, slip, roster and
    audit rows were not rewritten.
 6. **Deploy the application code that reads and writes the new schema.** The

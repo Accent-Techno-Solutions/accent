@@ -168,7 +168,7 @@ const password = process.env[`${envPrefix}_PASSWORD`];
 if (!database || !user) {
 	throw new Error(
 		`missing ${envPrefix}_NAME / ${envPrefix}_USER in the environment (.env). ` +
-			'Production values live in the Vercel project env; run this where they are available.'
+			'Production values live in the Worker secrets; run this where they are available.'
 	);
 }
 

@@ -13,9 +13,9 @@ const RUN_ID = '20261112_085327_0a1b2c';
 
 describe('run identity', () => {
 	it('formats a deterministic, database-safe run id', () => {
-		expect(
-			createRunId(new Date('2026-11-12T08:53:27.000Z'), '0A1B2C')
-		).toBe(RUN_ID);
+		expect(createRunId(new Date('2026-11-12T08:53:27.000Z'), '0A1B2C')).toBe(
+			RUN_ID
+		);
 	});
 
 	it('prefixes every run tag with the ticket issue', () => {
@@ -114,8 +114,8 @@ describe('Playwright runtime contract', () => {
 	});
 
 	it('fails with an actionable message when a value is missing', () => {
-		expect(() => parseE2ERuntime({ E2E_BASE_URL: 'http://127.0.0.1:1' })).toThrow(
-			/npm run test:e2e/
-		);
+		expect(() =>
+			parseE2ERuntime({ E2E_BASE_URL: 'http://127.0.0.1:1' })
+		).toThrow(/pnpm run test:e2e/);
 	});
 });

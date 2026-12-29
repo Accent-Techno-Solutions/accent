@@ -9,4 +9,4 @@ if [ -n "$upstream" ]; then
   fi
 fi
 
-npm run lint && npm run test:affected
+pnpm run lint && pnpm run test:affected

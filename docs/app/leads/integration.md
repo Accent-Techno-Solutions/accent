@@ -12,7 +12,7 @@ commands, see [Local database operations](../../agents/local-database.md).
 
 ## Migration convention
 
-The harness uses the same Drizzle runtime as `npm run migrate`. All 68 historical
+The harness uses the same Drizzle runtime as `pnpm run migrate`. All 68 historical
 Knex migrations are translated under `drizzle/history/`;
 `drizzle/history/manifest.json` keeps their original filenames, including old
 extensions, as stable IDs and fixes their order. The staged cutovers below select
@@ -23,11 +23,11 @@ native migrations remain in `drizzle/`. The partial Drizzle schema is not a
 generation source.
 
 For a new schema change, run
-`npm run migrate:make -- --name descriptive_name`. It creates a migration
+`pnpm run migrate:make --name descriptive_name`. It creates a migration
 folder in `drizzle/`. Write and review the forward MariaDB SQL in
 `migration.sql`, then commit it with `snapshot.json`. Check it locally with
-`npm run migrate` and `npm run migrate:status`. Production uses
-`npm run migrate:prod` and `npm run migrate:prod:status` only for an explicitly
+`pnpm run migrate` and `pnpm run migrate:status`. Production uses
+`pnpm run migrate:prod` and `pnpm run migrate:prod:status` only for an explicitly
 approved configured target. Do not use schema push or batch down; correct with
 a forward migration and recover from verified MariaDB backups.
 
@@ -39,7 +39,7 @@ export INTEGRATION_DB_PORT=33369
 export INTEGRATION_DB_NAME=accent_integration_369
 export INTEGRATION_DB_USER=root
 export INTEGRATION_DB_PASSWORD=
-npm run test:integration
+pnpm run test:integration
 ```
 
 The database name must contain `integration` and match `^[A-Za-z0-9_]+$`. The
@@ -79,8 +79,8 @@ Run without this variable for the complete regression gate.
 7. Applies the translated ticket-370 legacy review migration over the seeded
    Proposals, then the remaining translated history and any pending native
    Drizzle migrations.
-8. Starts `next dev` on `LEADS_INTEGRATION_PORT` (default 31369) with all
-   database branches pinned to the disposable database.
+8. Starts `vite dev --strictPort` on `LEADS_INTEGRATION_PORT` (default 31369)
+   with all database branches pinned to the disposable database.
 9. Logs each fixture user in through `POST /api/login` from its own stable
    loopback transport address, so the per-client auth budget does not collapse
    eleven real password logins into one bucket, and keeps the real session
@@ -92,9 +92,9 @@ Run without this variable for the complete regression gate.
 Every non-keep run stops the server and drops the disposable database, on
 success and on failure. A failed `DROP DATABASE` fails the run rather than
 reporting PASS with data left behind. On Windows the whole dev-server process
-tree is terminated (`taskkill /PID <pid> /T /F`) so no orphan keeps the port
-or the `.next/dev` lock. `--keep` retains the server and database only after
-a full pass, for manual browser follow-up.
+tree is terminated (`taskkill /PID <pid> /T /F`) so no orphan keeps the port.
+`--keep` retains the server and database only after a full pass, for manual
+browser follow-up.
 
 ## Scenarios
 
@@ -193,7 +193,7 @@ app pool).
 ## Keep mode (manual browser follow-up)
 
 ```sh
-npm run test:integration -- --keep
+pnpm run test:integration --keep
 ```
 
 or `LEADS_INTEGRATION_KEEP=1`. After a full pass the server stays up and the
@@ -215,7 +215,6 @@ Run the command in your own shell against the local instance when working locall
   database automatically; fix the cause and rerun with a fresh name.
 - `server ... never became healthy`: another process may hold 31369; set
   `LEADS_INTEGRATION_PORT` to a free port.
-- On Windows, the harness starts Next.js with Webpack. Turbopack returned intermittent HTML `404` responses for existing Lead routes. Ubuntu CI keeps the default bundler. The harness still checks the same HTTP responses and database state.
 - **Staged ticket-369 migration unavailable:** the harness pins the manifest ID
   `20261019120000_lead_owner_stable_reference.ts`. If that historical ID changes,
   update `LEAD_MIGRATION_FILE` in `scripts/leads-integration/runner.ts`.
@@ -230,9 +229,9 @@ Run the command in your own shell against the local instance when working locall
 This is a historical local record from that date, not a CI result and not a claim about the current tree. Command names are the ones in use then: `test:integration:leads` was later renamed `test:integration`, and `check:route-auth` was later replaced by the `accent/require-route-auth` ESLint rule. The record stands only for the revision it verified.
 
 - Local environment: Windows, MariaDB 10.11.15 (matching production), Node 26.2.0. The CI job targets Node 24; CI execution is not claimed here.
-- `npm run test:integration:leads`: all eighty-three scenarios pass against the real application and an independent database reader on MariaDB 10.11.
-- `npm run verify`: lint and production build pass; the Vitest suites and tests of the Lead feature pass with the rest of the repository.
-- `npm run check:route-auth`: every handler authorizes, with the existing allowlisted paths.
+- `pnpm run test:integration:leads`: all eighty-three scenarios pass against the real application and an independent database reader on MariaDB 10.11.
+- `pnpm run verify`: lint and production build pass; the Vitest suites and tests of the Lead feature pass with the rest of the repository.
+- `pnpm run check:route-auth`: every handler authorizes, with the existing allowlisted paths.
 - The baseline migration applies unchanged on MariaDB 10.11, so no reordering of the production snapshot was needed.
 - The ticket-370 migration runs over the seeded legacy Proposals: one enquiry with a single linked Proposal is auto-resolved and recorded, one with two stays a visible conflict with both Proposals and their links intact.
 - The ticket-371 migration renames the legacy follow-up table to the activity log, keeps the legacy rows as evidence with an unknown author and outcome, and turns the legacy dated next actions into scheduled work.

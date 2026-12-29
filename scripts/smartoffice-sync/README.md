@@ -34,7 +34,7 @@ and pushes them to the Accent CRM attendance webhook. Bridges the office LAN
 
    ```bat
    cd C:\smartoffice-sync
-   npm install
+   pnpm install
    copy .env.example .env
    notepad .env   # fill in values — see table below
    ```
@@ -61,7 +61,7 @@ and pushes them to the Accent CRM attendance webhook. Bridges the office LAN
    setup-task.bat
    ```
 
-   The script resolves `node.exe`, runs `npm install` if `node_modules\mssql` is
+   The script resolves `node.exe`, runs `pnpm install` if `node_modules\mssql` is
    missing, refuses to continue if `.env` is missing, fills `task.xml` in with
    the real paths and folder, registers the task **"SmartOffice Attendance
    Sync"** (`/F`, so re-running replaces it), then fires one real pass and prints

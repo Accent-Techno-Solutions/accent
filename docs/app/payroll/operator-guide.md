@@ -601,16 +601,16 @@ Review it with the payroll owner; paid runs cannot reopen, so a correction to an
 
 The historical manifest orders `20261109120000_payroll_run_rosters.ts`
 before `20261115140000_salary_profile_revisions.ts`. On a fresh database,
-`npm run migrate` runs the translated callbacks in that order. On an existing
+`pnpm run migrate` runs the translated callbacks in that order. On an existing
 database, it verifies and imports the exact applied Knex prefix, records
 Drizzle hashes without replaying that prefix, then applies pending migrations.
 Unknown or untracked state stops the run. Ensure both migrations are applied
-before starting application code that depends on them. Use `npm run migrate`
-for development and verify `npm run migrate:status`, separately from any
+before starting application code that depends on them. Use `pnpm run migrate`
+for development and verify `pnpm run migrate:status`, separately from any
 application deployment. For a staged production cutover, use the reviewed
 `--through` command in
 [Salary Profiles migration and rollout](salary-profiles-rollout.md#cutover-order).
-Never put a migration in a build or Vercel deployment. The salary migration
+Never put a migration in a build or deployment. The salary migration
 adds the timeline/use tables, agreement cancellation state, slip provenance
 and audit actions, and backfills conservative use evidence; it does not rewrite
 existing agreements, slips, rosters or salary audit rows. See

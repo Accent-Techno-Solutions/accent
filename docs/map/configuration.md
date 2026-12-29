@@ -6,29 +6,27 @@ Root files connect application runtime, tooling, deployment, and documentation. 
 
 ## Entry points
 
-| Files                                                                                                                  | Responsibility and related context                                                                                                 |
-| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| [package.json](../../package.json), [package-lock.json](../../package-lock.json), [.node-version](../../.node-version) | Commands, dependency intent, resolved dependency graph, and the shared Node version. Read these for current versions and commands. |
-| [next.config.ts](../../next.config.ts)                                                                                 | Runtime headers, redirects, upload buffering, server package boundaries, and PDF deployment tracing.                               |
-| [tsconfig.json](../../tsconfig.json)                                                                                   | Mixed JavaScript/TypeScript input, the `@/*` source alias, generated route types, and test exclusions.                             |
-| [postcss.config.mjs](../../postcss.config.mjs), [components.json](../../components.json)                               | Stylesheet processing and component-generator aliases. Generated UI targets the existing shared source folders.                    |
-| [oxlint.config.ts](../../oxlint.config.ts), [.oxfmtrc.json](../../.oxfmtrc.json)                                       | Active lint and formatting configuration. The route-auth rule loads its method allowlist from scripts.                             |
-| [vitest.config.ts](../../vitest.config.ts), [vitest.setup.ts](../../vitest.setup.ts)                                   | Maintained test inclusion, source aliases, explicit mock behavior, and conditional DOM setup.                                      |
-| [vitest.confirm.config.ts](../../vitest.confirm.config.ts)                                                             | Separate local security-finding confirmation inputs under ignored `piolium/`; not the maintained unit suite.                       |
-| [playwright.config.ts](../../playwright.config.ts)                                                                     | Browser configuration requiring the owned harness's base URL; [harness context](scripts/e2e/README.md).                            |
-| [drizzle.config.ts](../../drizzle.config.ts)                                                                           | Migration-generation configuration; [migration context](drizzle/README.md).                                                        |
-| [vercel.json](../../vercel.json), [.vercelignore](../../.vercelignore)                                                 | Ticket-email cron declaration and deployment exclusions. Operational tooling is not deployed with the app.                         |
-| [.gitattributes](../../.gitattributes), [.gitignore](../../.gitignore)                                                 | Migration byte stability and local/generated/private file boundaries.                                                              |
-| [.env.example](../../.env.example)                                                                                     | Variable names grouped by consumer, with example or optional settings. It is not operational configuration.                        |
-| [opencode.json](../../opencode.json)                                                                                   | Agent tool connections, including database tooling. Tool availability does not authorize an operational write.                     |
+| Files                                                                                                            | Responsibility and related context                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| [package.json](../../package.json), [pnpm-lock.yaml](../../pnpm-lock.yaml), [.node-version](../../.node-version) | Commands, dependency intent, resolved dependency graph, and the shared Node version. Read these for current versions and commands. |
+| [next.config.ts](../../next.config.ts)                                                                           | Runtime headers, redirects, and image settings.                                                                                    |
+| [cloudflare.config.ts](../../cloudflare.config.ts)                                                               | Worker name, bindings, secrets, and the minute cron trigger. See [ADR-0043](../adr/0043-cloudflare-workers-runtime.md).            |
+| [vite.config.ts](../../vite.config.ts)                                                                           | vinext plugin, Cloudflare Vite plugin, and the `@/*` source alias.                                                                 |
+| [tsconfig.json](../../tsconfig.json)                                                                             | Mixed JavaScript/TypeScript input, the `@/*` source alias, generated route types, and test exclusions.                             |
+| [postcss.config.mjs](../../postcss.config.mjs), [components.json](../../components.json)                         | Stylesheet processing and component-generator aliases. Generated UI targets the existing shared source folders.                    |
+| [oxlint.config.ts](../../oxlint.config.ts), [.oxfmtrc.json](../../.oxfmtrc.json)                                 | Active lint and formatting configuration. The route-auth rule loads its method allowlist from scripts.                             |
+| [vitest.config.ts](../../vitest.config.ts), [vitest.setup.ts](../../vitest.setup.ts)                             | Maintained test inclusion, source aliases, explicit mock behavior, and conditional DOM setup.                                      |
+| [vitest.confirm.config.ts](../../vitest.confirm.config.ts)                                                       | Separate local security-finding confirmation inputs under ignored `piolium/`; not the maintained unit suite.                       |
+| [playwright.config.ts](../../playwright.config.ts)                                                               | Browser configuration requiring the owned harness's base URL; [harness context](scripts/e2e/README.md).                            |
+| [drizzle.config.ts](../../drizzle.config.ts)                                                                     | Migration-generation configuration; [migration context](drizzle/README.md).                                                        |
+| [.gitattributes](../../.gitattributes), [.gitignore](../../.gitignore)                                           | Migration byte stability and local/generated/private file boundaries.                                                              |
+| [.env.example](../../.env.example)                                                                               | Variable names grouped by consumer, with example or optional settings. It is not operational configuration.                        |
+| [opencode.json](../../opencode.json)                                                                             | Agent tool connections, including database tooling. Tool availability does not authorize an operational write.                     |
 
 ## Runtime workarounds
 
 The reasons below are recorded directly in [next.config.ts](../../next.config.ts).
 
-- PDF tracing includes Chromium's compressed runtime assets for four named routes. JavaScript imports alone miss those files.
-- Proxy buffering accommodates the base64 upload envelope. The upload handler still owns its image-size rejection.
-- Development disk caching is disabled after stale styles appeared beside newer client code. Production caching remains enabled.
 - The development badge is disabled because it covered the collapsed sidebar account menu.
 - Permanent redirects retain retired payroll, employee-list, and Company Monthly Cost links.
 - The old report API redirect preserves nested command paths. Read it before renaming report routes again.

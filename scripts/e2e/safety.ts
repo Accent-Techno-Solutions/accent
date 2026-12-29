@@ -9,9 +9,6 @@ import {
 } from '../leads-integration/support.ts';
 import { deriveE2EDatabaseName, parseDatabaseVersion } from './contracts.ts';
 
-export const NEXT_DEV_LOCK = path.join('.next', 'dev', 'lock');
-export const NEXT_BUILD_LOCK = path.join('.next', 'lock');
-
 function fail(message: string): never {
 	throw new Error(`[e2e] ${message}`);
 }
@@ -109,81 +106,4 @@ export async function chooseAppPort(preferred?: string): Promise<number> {
 		server.close(() => resolve(port));
 	});
 	return promise;
-}
-
-interface DevLockInfo {
-	pid?: number;
-	appUrl?: string;
-}
-
-function readDevLock(filePath: string): DevLockInfo | null {
-	try {
-		const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
-		if (typeof parsed !== 'object' || parsed === null) return null;
-		const info: DevLockInfo = {};
-		if ('pid' in parsed) {
-			if (typeof parsed.pid === 'number') info.pid = parsed.pid;
-			if (typeof parsed.pid === 'string') {
-				const pid = Number(parsed.pid);
-				if (Number.isInteger(pid)) info.pid = pid;
-			}
-		}
-		if ('appUrl' in parsed && typeof parsed.appUrl === 'string') {
-			info.appUrl = parsed.appUrl;
-		}
-		return info;
-	} catch {
-		return null;
-	}
-}
-
-/**
- * Refuse to start when an unowned Next dev server or build already holds the
- * project's lock. Never kill it and never attach to it.
- */
-export function assertNoUnownedNextProcess(projectRoot: string): void {
-	const devLock = path.join(projectRoot, NEXT_DEV_LOCK);
-	if (existsSync(devLock)) {
-		const info = readDevLock(devLock);
-		const running =
-			info?.appUrl || info?.pid
-				? ` (URL ${info.appUrl ?? 'unknown'}, PID ${String(info.pid ?? 'unknown')})`
-				: '';
-		fail(
-			`refusing to start: ${NEXT_DEV_LOCK} exists${running}. ` +
-				`Another next dev server or build lock is active. Stop it, then remove the lock only after confirming its PID is gone.`
-		);
-	}
-	const buildLock = path.join(projectRoot, NEXT_BUILD_LOCK);
-	if (existsSync(buildLock)) {
-		fail(
-			`refusing to start: ${NEXT_BUILD_LOCK} exists. ` +
-				`A next build may be running or left a lock. Stop it, then remove the lock only after confirming no build process is active.`
-		);
-	}
-}
-
-/**
- * Remove the dev lock only when it still names the server this invocation
- * started. A lock owned by another process is left untouched for the operator.
- */
-export function removeOwnedDevLock(
-	projectRoot: string,
-	ownedPid: number | undefined,
-	ownedPort: number
-): void {
-	const devLock = path.join(projectRoot, NEXT_DEV_LOCK);
-	if (!existsSync(devLock)) return;
-	const info = readDevLock(devLock);
-	const ownsPid = ownedPid !== undefined && info?.pid === ownedPid;
-	let ownsPort = false;
-	if (info?.appUrl !== undefined) {
-		try {
-			ownsPort = Number(new URL(info.appUrl).port) === ownedPort;
-		} catch {
-			ownsPort = false;
-		}
-	}
-	if (!ownsPid && !ownsPort) return;
-	rmSync(devLock, { force: true });
 }

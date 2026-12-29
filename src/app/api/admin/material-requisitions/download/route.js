@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { accentLogoDataUri } from '@/lib/public-asset';
 import { dbConnect } from '@/utils/database';
 import { escapeHtml } from '@/lib/escape-html';
 import {
@@ -64,15 +63,7 @@ export async function GET(request) {
 
 		// Inline the logo as a data URI: the print tab opens as a blob URL,
 		// where a root-relative /accent-logo.png no longer resolves.
-		let logoDataUri = '/accent-logo.png';
-		try {
-			const logoBuffer = await readFile(
-				join(process.cwd(), 'public', 'accent-logo.png')
-			);
-			logoDataUri = `data:image/png;base64,${logoBuffer.toString('base64')}`;
-		} catch {
-			// Fall back to the URL for same-origin opens (dev, direct tab).
-		}
+		const logoDataUri = await accentLogoDataUri();
 
 		// Generate HTML for printing
 		const html = `

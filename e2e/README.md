@@ -21,7 +21,7 @@ See [Playwright best practices](https://playwright.dev/docs/best-practices), [th
 
 ## Runtime
 
-GitHub Actions owns routine browser verification. `npm run test:e2e` covers the maintained suite through the owned runtime. See [local database operations](../docs/agents/local-database.md#authorized-local-debugging) for approved focused debugging.
+GitHub Actions owns routine browser verification. `pnpm run test:e2e` covers the maintained suite through the owned runtime. See [local database operations](../docs/agents/local-database.md#authorized-local-debugging) for approved focused debugging.
 
 For a full run, register each spec exactly once in [`groups.ts`](../scripts/e2e/groups.ts). A group uses a fresh disposable database and app server. Count real `/api/login` requests across its tests, including real form sign-ins. Keep the group's first-attempt count at or below four. That leaves room for one CI retry per test and the harness's startup login. Keep the real rate limiter enabled.
 
@@ -45,7 +45,7 @@ GitHub Actions keeps browser artifacts under **Artifacts** on the run's **Summar
 - If its Playwright step passes after a retry, `playwright-retained-traces-<shard>` contains the first-attempt traces, plus the sanitized `next.log` for each group that retained a trace. Groups without a trace contribute nothing, and if there are no traces, CI uploads nothing.
 - If Leads integration fails after starting its app, `leads-app-diagnostics` contains its server diagnostics.
 
-A focused local run keeps the existing `npm run test:e2e:report` path.
+A focused local run keeps the existing `pnpm run test:e2e:report` path.
 
 ## Maintained outcomes
 

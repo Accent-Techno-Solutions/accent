@@ -1,19 +1,20 @@
 import fs from 'fs';
 import mysql from 'mysql2/promise';
+import { getDbScope, trackDbWork } from './request-scope';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Proxy-local MySQL pool (ADR-0011)
 //
-// Next 16 runs proxy.ts on the Node.js runtime, so the proxy may talk to
-// MySQL — but the proxy must not rely on shared modules or globals with the
-// route handlers. This pool is therefore deliberately separate from
-// src/utils/database.js (own connection budget, no globalThis, created only
-// when the session probe or a rate-limit bucket actually needs it).
+// The proxy may talk to MySQL, but it must not share a pool with the route
+// handlers. This pool is therefore deliberately separate from
+// src/utils/database.js (own connection budget, created only when the session
+// probe or a rate-limit bucket actually needs it). Both pools live in the
+// request scope, because Workers cannot reuse a socket across requests.
 // ═══════════════════════════════════════════════════════════════════════════
 
-// Small on purpose: the proxy holds a connection per instance for at most a
-// couple of indexed queries per request, and MySQL's connection budget has to
-// cover this pool *plus* the app pool for every instance (ADR-0011).
+// Small on purpose: the proxy runs at most a couple of indexed queries per
+// request, and MySQL's connection budget has to cover this pool *plus* the app
+// pool for every concurrent request (ADR-0011).
 const CONNECTION_LIMIT = Number(process.env.PROXY_DB_CONNECTION_LIMIT || 2);
 
 // mysql2 only starts its idle reaper when maxIdle is below connectionLimit.
@@ -22,8 +23,6 @@ const MAX_IDLE = Math.max(0, Math.min(2, CONNECTION_LIMIT - 1));
 
 /** One result row; callers narrow the fields they read. */
 export type ProxyRow = Record<string, unknown>;
-
-let pool: mysql.Pool | null = null;
 
 function readDbConfig(): mysql.PoolOptions {
 	const environment = String(process.env.NODE_ENV || 'development');
@@ -76,7 +75,8 @@ function getDbSslConfig(): mysql.SslOptions | undefined {
 }
 
 function getPool(): mysql.Pool {
-	if (!pool) {
+	const scope = getDbScope();
+	if (!scope.proxyPool) {
 		const created = mysql.createPool({
 			...readDbConfig(),
 			ssl: getDbSslConfig(),
@@ -89,6 +89,8 @@ function getPool(): mysql.Pool {
 			idleTimeout: 30000,
 			enableKeepAlive: true,
 			keepAliveInitialDelay: 10000,
+			// The Workers runtime forbids the generated row parsers.
+			disableEval: true,
 		});
 		// A dropped connection must not surface as an unhandled 'error' event.
 		created.on('connection', (connection) => {
@@ -96,9 +98,9 @@ function getPool(): mysql.Pool {
 				console.error('[proxy-db] MySQL connection error:', error.message);
 			});
 		});
-		pool = created;
+		scope.proxyPool = created;
 	}
-	return pool;
+	return scope.proxyPool;
 }
 
 /** One bound parameter; callers pass scalars only. */
@@ -114,6 +116,6 @@ export async function queryProxy<T = ProxyRow>(
 	sql: string,
 	params: ProxyParam[] = []
 ): Promise<T[]> {
-	const [rows] = await getPool().execute(sql, params);
+	const [rows] = await trackDbWork(getPool().execute(sql, params));
 	return rows as T[];
 }

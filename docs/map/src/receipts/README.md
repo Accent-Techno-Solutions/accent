@@ -19,7 +19,7 @@ A repository-wide search of tracked source, scripts, tests, and docs found no re
 The live payment receipt PDF is generated elsewhere:
 
 - [`src/utils/buildReceiptHTML.ts`](../../../../src/utils/buildReceiptHTML.ts) builds an HTML string from `ReceiptData`.
-- [`src/app/api/admin/payment-entries/get-receipt-pdf/route.ts`](../../../../src/app/api/admin/payment-entries/get-receipt-pdf/route.ts) renders it through Puppeteer after an `admin:read` check.
+- [`src/app/api/admin/payment-entries/get-receipt-pdf/route.ts`](../../../../src/app/api/admin/payment-entries/get-receipt-pdf/route.ts) renders it through `renderPdf()` after an `admin:read` check.
 - [`src/app/api/admin/invoices/download/route.js`](../../../../src/app/api/admin/invoices/download/route.js) builds its own invoice HTML for the invoice download.
 
 Editing a file in this folder does not change a generated PDF.

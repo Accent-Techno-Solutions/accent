@@ -2,11 +2,11 @@
  * HTML template for the Project Activities PDF report.
  *
  * Returns a self-contained HTML string (inline styles, no external assets)
- * suitable for puppeteer's setContent() → page.pdf() pipeline.
+ * suitable for the renderPdf() setContent() → page.pdf() pipeline.
  *
  * Matches the AGENTS.md color scheme: brand purple #7F2487, semantic status
  * colors, gray neutrals. Uses inline styles only — this HTML must render
- * identically in a fresh headless Chromium with no CSS loaded.
+ * identically in a fresh Browser Run page with no CSS loaded.
  */
 
 import type { Project, Kpis } from './report-utils';

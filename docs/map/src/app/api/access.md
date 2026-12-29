@@ -80,7 +80,7 @@ The generic PUT allowlist excludes `password_hash`. Do not add it: password chan
 
 `permissions` PUT uses raw `START TRANSACTION`/`COMMIT`/`ROLLBACK` on one connection and releases it inside an inner `finally`. A thrown operation rolls back, but error handling is duplicated between the inner and outer blocks.
 
-The permission-editor audit IP trusts only `x-vercel-forwarded-for`; absent that header it records `unknown`. Do not substitute a client-controlled header.
+The permission-editor audit IP trusts only `cf-connecting-ip`; absent that header it records `unknown`. Do not substitute a client-controlled header.
 
 `users/list` stats count `status = 'inactive'` or `NULL` as inactive, while the collection GET returns only active accounts. The two lists are not interchangeable.
 

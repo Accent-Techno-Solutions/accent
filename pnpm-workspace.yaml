@@ -1,0 +1,10 @@
+# Dependencies allowed to run install scripts. pnpm blocks every other one.
+allowBuilds:
+  '@tailwindcss/oxide': true
+  core-js: true
+  esbuild: true
+  unrs-resolver: true
+  workerd: true
+  # Only prints a message or fetches optional tooling.
+  drizzle-kit: false
+  skills: false

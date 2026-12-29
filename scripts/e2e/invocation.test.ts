@@ -8,7 +8,7 @@ const LOCAL_ENV: InvocationEnv = {};
 const CI_ENV: InvocationEnv = { CI: 'true' };
 const GITHUB_ACTIONS_ENV: InvocationEnv = { GITHUB_ACTIONS: 'true' };
 const DEBUG_COMMAND =
-	'npm run test:e2e -- --local-run-reason "browser-only failure investigation" --ui';
+	'pnpm run test:e2e --local-run-reason "browser-only failure investigation" --ui';
 
 function captureError(run: () => unknown): Error {
 	try {

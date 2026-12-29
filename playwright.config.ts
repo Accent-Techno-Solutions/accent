@@ -8,7 +8,7 @@ import {
 const baseURL = process.env.E2E_BASE_URL;
 if (!baseURL) {
 	throw new Error(
-		'[e2e] E2E_BASE_URL is not set. Run "npm run test:e2e" so the owned harness starts the disposable database and app server.'
+		'[e2e] E2E_BASE_URL is not set. Run "pnpm run test:e2e" so the owned harness starts the disposable database and app server.'
 	);
 }
 

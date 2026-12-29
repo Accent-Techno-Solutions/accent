@@ -53,10 +53,10 @@ rem --- dependencies + config ------------------------------------------------
 if not exist "%SYNC_DIR%\node_modules\mssql" (
 	echo    deps   : installing ^(node_modules\mssql missing^)
 	pushd "%SYNC_DIR%"
-	call npm install
+	call pnpm install
 	if errorlevel 1 (
 		popd
-		echo ERROR: npm install failed. Fix that first - the task would exit immediately.
+		echo ERROR: pnpm install failed. Fix that first - the task would exit immediately.
 		exit /b 1
 	)
 	popd

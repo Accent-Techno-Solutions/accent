@@ -10,7 +10,7 @@ Quotations are commercial documents. They are not cost records and do not feed t
 | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | [route.js](../../../../../../src/app/api/admin/quotations/route.js)                                            | `GET` union of `quotations` and `project_quotations`; `POST` create/upsert; `PUT` update the `quotations` table; `DELETE` by source. |
 | [[id]/route.js](../../../../../../src/app/api/admin/quotations/[id]/route.js)                                  | Source-aware `GET` and `PUT` for `proposal`, `project`, or `quotations`. No `DELETE`.                                                |
-| [download/route.js](../../../../../../src/app/api/admin/quotations/download/route.js)                          | Puppeteer-rendered quotation plus Annexure I.                                                                                        |
+| [download/route.js](../../../../../../src/app/api/admin/quotations/download/route.js)                          | Browser Run-rendered quotation plus Annexure I.                                                                                      |
 | [next-number/route.js](../../../../../../src/app/api/admin/quotations/next-number/route.js)                    | Preview `ATSPL/Q/MM/YY-YY/NNN`.                                                                                                      |
 | [[id]/project/route.js](../../../../../../src/app/api/admin/quotations/[id]/project/route.js)                  | Set or clear a quotation's `project_id`.                                                                                             |
 | [standalone-quotations/route.js](../../../../../../src/app/api/admin/standalone-quotations/route.js)           | Create a standalone quotation in `quotations`.                                                                                       |
@@ -37,7 +37,7 @@ Quotations are commercial documents. They are not cost records and do not feed t
 - `download` supports `source=project` (default), `source=proposal`, or `source=quotations`.
 - It duplicates the detail route's project/proposal lookup, then builds the quotation page and Annexure I.
 - Rich text is sanitized again; plain text is escaped, then list/newline syntax is rebuilt as `<ul>` / `<ol>`.
-- Chromium runs through `@sparticuz/chromium` on Vercel, with `maxDuration = 60` for the cold inflate; locally it uses `localPdfBrowserArgs()`.
+- `renderPdf()` renders the quotation in Cloudflare Browser Run through `@cloudflare/puppeteer`.
 - `blockNonLocalRequests(page)` restricts fetches. The logo is inlined as a data URI, falling back to an origin URL.
 - It logs download-stage timings. Those logs are diagnostics, not a stable contract.
 

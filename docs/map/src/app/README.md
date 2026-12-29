@@ -24,10 +24,11 @@ A route's folder can hold a full workspace or only a thin entry point into share
 | `vendors/`                                 | [Vendor maintenance](vendors/README.md)                                                                |
 | `user/`, `users/`, `profile/`              | [Self-service routes](user/README.md), [user entry](users/README.md), and [profile](profile/README.md) |
 | `signin/`, `logout/`, `gate/`              | [Sign-in](signin/README.md), [logout](logout/README.md), and [access gate](gate/README.md)             |
+| `uploads/`                                 | [Public serving of stored PNG uploads](uploads/README.md)                                              |
 
 ## Boundaries and decisions
 
-Read [root framework configuration](../../configuration.md) before changing redirects, headers, upload limits, or deployment-specific PDF behavior.
+Read [root framework configuration](../../configuration.md) before changing redirects, headers, or upload limits.
 Read [shell context](shell.md) before changing page offsets, navigation providers, or theme behavior.
 Handler authorization remains separate from [proxy admission](../runtime.md).
 

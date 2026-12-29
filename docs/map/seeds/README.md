@@ -14,7 +14,7 @@ The seeds are not migrations. They never run automatically, are never imported b
 | [scripts/seed-queries.ts](../../../scripts/seed-queries.ts)           | Explicit reads plus one bound insert helper for the eight seeded tables.                                                       |
 | [scripts/migration-target.ts](../../../scripts/migration-target.ts)   | Resolves `DEV_DB_*`/`DB_HOST`/`DB_PORT`; the same target resolver as migrations.                                               |
 
-`package.json` exposes `npm run seed` and `npm run seed:dev`. Both run [scripts/seed.ts](../../../scripts/seed.ts).
+`package.json` exposes `pnpm run seed` and `pnpm run seed:dev`. Both run [scripts/seed.ts](../../../scripts/seed.ts).
 
 ## What seed 01 creates
 

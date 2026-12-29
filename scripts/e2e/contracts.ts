@@ -153,7 +153,7 @@ export function parseDatabaseVersion(version: string): DatabaseVersion {
 
 /**
  * Parse the environment the orchestrator passes to the Playwright process.
- * Missing values fail closed so a bare `npx playwright test` cannot silently
+ * Missing values fail closed so a bare `pnpm exec playwright test` cannot silently
  * run against an inherited operational database.
  */
 export function parseE2ERuntime(
@@ -163,7 +163,7 @@ export function parseE2ERuntime(
 	if (missing.length > 0) {
 		throw new Error(
 			`[e2e] missing required runtime variables: ${missing.join(', ')}. ` +
-				`Run "npm run test:e2e" so the owned harness sets them.`
+				`Run "pnpm run test:e2e" so the owned harness sets them.`
 		);
 	}
 	const baseUrl = String(env.E2E_BASE_URL);

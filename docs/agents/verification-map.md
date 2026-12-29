@@ -12,22 +12,22 @@ browser.
 
 ## Layers and ownership
 
-| Layer          | Command                       | Owns                                                                                                                                                           |
-| -------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit/logic     | `npm run test:unit -- <file>` | Fast local proof of rules, calculations, and contracts. Add `-t "<name>"` to narrow within the file; use `npm test -- <file> --watch` for an interactive loop. |
-| HTTP + MariaDB | `npm run test:integration`    | Real Next server, real HTTP, disposable MariaDB, independent row reads. See the [Leads guide](../app/leads/integration.md).                                    |
-| Browser        | `npm run test:e2e`            | Critical journeys in GitHub Actions. Local runs are authorized debugging exceptions, not a completion gate.                                                    |
+| Layer          | Command                     | Owns                                                                                                                                                            |
+| -------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit/logic     | `pnpm run test:unit <file>` | Fast local proof of rules, calculations, and contracts. Add `-t "<name>"` to narrow within the file; use `pnpm test -- <file> --watch` for an interactive loop. |
+| HTTP + MariaDB | `pnpm run test:integration` | Real Next server, real HTTP, disposable MariaDB, independent row reads. See the [Leads guide](../app/leads/integration.md).                                     |
+| Browser        | `pnpm run test:e2e`         | Critical journeys in GitHub Actions. Local runs are authorized debugging exceptions, not a completion gate.                                                     |
 
 The integration harness refuses non-loopback hosts and unsafe database names,
 creates its database, and drops it on exit. Never point it at development,
 staging, or production. Browser runs use only the owned harness in
-`scripts/e2e/`; do not call `npx playwright test` directly.
+`scripts/e2e/`; do not call `pnpm exec playwright test` directly.
 
 An authorized local browser focus consumes the harness option and then passes
 Playwright arguments:
 
 ```sh
-npm run test:e2e -- --local-run-reason "<why this journey needs a browser>" --grep "<test title>"
+pnpm run test:e2e --local-run-reason "<why this journey needs a browser>" --grep "<test title>"
 ```
 
 Only GitHub Actions receives reason-free execution. Keep the `INTEGRATION_DB_*`
@@ -47,9 +47,9 @@ drives the exported salary seams over real connections, not a browser.
 | A payroll editor creates an agreement, corrects an unused one under a stale-version conflict, generates payroll, then meets use protection, a dated revision, cancellation, an explicit zero, read-only access, and the dirty-navigation guard. | [`salary-profiles.spec.ts`](../../e2e/specs/salary-profiles.spec.ts) — `--grep "salary profiles support"`       | Test passes. Each phase's database read matches its authored expectation; a payroll-used agreement blocks editing and offers a revision; the earlier slip and leave summaries stay unchanged; the zero agreement stays zero; a read-only user gets the view without edit controls; abandoning a dirty editor writes nothing.             |
 | Concurrent salary writes serialize on the agreement, not on timing luck.                                                                                                                                                                        | [`salary-contention.spec.ts`](../../e2e/specs/salary-contention.spec.ts) — `--grep "salary profile contention"` | All spec cases pass using observed InnoDB lock waits: correction-vs-generation resolves to one committed agreement, one expected version accepts one different-month mutation, slip deletion and run reopen cannot unlock a used month, failed audit/use writes roll back, and legacy onboarding cannot backdate a historical agreement. |
 
-The full harness run satisfies `npm run test:e2e` only when every selected test
+The full harness run satisfies `pnpm run test:e2e` only when every selected test
 reports passed and the owned cleanup exits cleanly. Failure artifacts belong in
-ignored `e2e/artifacts/`; open them with `npm run test:e2e:report`.
+ignored `e2e/artifacts/`; open them with `pnpm run test:e2e:report`.
 
 ## Work Periods and Project Activity assignments
 
@@ -85,12 +85,12 @@ maintained coverage; they do not report a completed run.
 Property tests state the rule independently of the implementation. A failure
 prints the `fast-check` seed and path, which must be kept with the fix.
 
-| Domain outcome                                                                                                                                                   | Selector                                                                                                                                    | Expected result                                                                                                                                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Money arithmetic stays exact at the decimal boundary: rounding, addition, subtraction, percentages, and integer conversion.                                      | [`money.property.test.ts`](../../src/lib/money.property.test.ts) — `npm run test:unit -- src/lib/money.property.test.ts`                    | Properties pass: exact decimal round-trip, commutative and associative addition, subtraction reversed by addition, a 0–100% share never exceeds its amount, rupee rounding is idempotent and within half a rupee, and safe integers convert without loss. |
-| CTC resolution prefers a valid canonical employer cost, never substitutes a legacy gross for an invalid canonical value, and treats an explicit zero as present. | [`salary-ctc.property.test.ts`](../../src/lib/salary-ctc.property.test.ts) — `npm run test:unit -- src/lib/salary-ctc.property.test.ts`     | Properties pass: canonical wins, invalid canonical is `invalid` with no fallback, legacy gross is used only when canonical CTC is absent, and every resolved amount stays inside the database range.                                                      |
-| The company weekly-off calendar is every Sunday plus the 2nd and 4th Saturday, and nothing else.                                                                 | [`weekly-off.property.test.ts`](../../src/utils/weekly-off.property.test.ts) — `npm run test:unit -- src/utils/weekly-off.property.test.ts` | Properties pass across 2000–2035: the policy oracle matches every date, junk and impossible date keys are false, and the answer is deterministic.                                                                                                         |
-| Weekly Off/Holiday days bracketed by leave convert to that leave code; the conversion is order-independent, idempotent, and limited to maximal bracketed runs.   | [`sandwich.property.test.ts`](../../src/utils/sandwich.property.test.ts) — `npm run test:unit -- src/utils/sandwich.property.test.ts`       | Properties pass: only off days convert to a leave code, insertion order does not matter, write-back is idempotent, a directly bracketed off day converts, only maximal bracketed runs convert, and converted days list in ascending order.                |
+| Domain outcome                                                                                                                                                   | Selector                                                                                                                                  | Expected result                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Money arithmetic stays exact at the decimal boundary: rounding, addition, subtraction, percentages, and integer conversion.                                      | [`money.property.test.ts`](../../src/lib/money.property.test.ts) — `pnpm run test:unit src/lib/money.property.test.ts`                    | Properties pass: exact decimal round-trip, commutative and associative addition, subtraction reversed by addition, a 0–100% share never exceeds its amount, rupee rounding is idempotent and within half a rupee, and safe integers convert without loss. |
+| CTC resolution prefers a valid canonical employer cost, never substitutes a legacy gross for an invalid canonical value, and treats an explicit zero as present. | [`salary-ctc.property.test.ts`](../../src/lib/salary-ctc.property.test.ts) — `pnpm run test:unit src/lib/salary-ctc.property.test.ts`     | Properties pass: canonical wins, invalid canonical is `invalid` with no fallback, legacy gross is used only when canonical CTC is absent, and every resolved amount stays inside the database range.                                                      |
+| The company weekly-off calendar is every Sunday plus the 2nd and 4th Saturday, and nothing else.                                                                 | [`weekly-off.property.test.ts`](../../src/utils/weekly-off.property.test.ts) — `pnpm run test:unit src/utils/weekly-off.property.test.ts` | Properties pass across 2000–2035: the policy oracle matches every date, junk and impossible date keys are false, and the answer is deterministic.                                                                                                         |
+| Weekly Off/Holiday days bracketed by leave convert to that leave code; the conversion is order-independent, idempotent, and limited to maximal bracketed runs.   | [`sandwich.property.test.ts`](../../src/utils/sandwich.property.test.ts) — `pnpm run test:unit src/utils/sandwich.property.test.ts`       | Properties pass: only off days convert to a leave code, insertion order does not matter, write-back is idempotent, a directly bracketed off day converts, only maximal bracketed runs convert, and converted days list in ascending order.                |
 
 ## Leads HTTP outcomes
 
@@ -100,7 +100,7 @@ Set the five `INTEGRATION_DB_*` variables in the shell, then select one
 scenario by name:
 
 ```sh
-LEADS_INTEGRATION_SCENARIO=conversion-handoff npm run test:integration
+LEADS_INTEGRATION_SCENARIO=conversion-handoff pnpm run test:integration
 ```
 
 A selected run migrates and seeds the same fixtures as a full run. It prints
@@ -135,7 +135,7 @@ management, and reporting outcomes. The maintained list, selectors, and the
 documented UI boundaries live in [`e2e/README.md`](../../e2e/README.md).
 
 Each spec asserts the result a person sees and, for persisted outcomes, reads
-the stored rows independently. `npm run test:e2e` runs every registered spec in
+the stored rows independently. `pnpm run test:e2e` runs every registered spec in
 its own disposable runtime group.
 
 The former Quotation and Voucher gaps are closed:

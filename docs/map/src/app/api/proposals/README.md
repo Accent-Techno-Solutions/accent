@@ -16,10 +16,10 @@ This is the editable Proposal surface. It also enforces the canonical Lead link 
 | [`[id]/approvals/route.js`](../../../../../../src/app/api/proposals/%5Bid%5D/approvals/route.js)             | Approval read/append.                                                                                       |
 | [`[id]/versions/route.js`](../../../../../../src/app/api/proposals/%5Bid%5D/versions/route.js)               | Version read/append.                                                                                        |
 | [`[id]/quotation/route.ts`](../../../../../../src/app/api/proposals/%5Bid%5D/quotation/route.ts)             | Durable quotation draft, immutable revisions, revision read.                                                |
-| [`[id]/quotation/print/route.ts`](../../../../../../src/app/api/proposals/%5Bid%5D/quotation/print/route.ts) | Server-rendered Chromium PDF for one saved revision.                                                        |
+| [`[id]/quotation/print/route.ts`](../../../../../../src/app/api/proposals/%5Bid%5D/quotation/print/route.ts) | Browser Run PDF for one saved revision.                                                                     |
 | [`convert/route.js`](../../../../../../src/app/api/proposals/convert/route.js)                               | Older conversion entry point with a `project_scope` insert.                                                 |
 | [`export/route.js`](../../../../../../src/app/api/proposals/export/route.js)                                 | DOCX-template or HTML export.                                                                               |
-| [`pdf/route.js`](../../../../../../src/app/api/proposals/pdf/route.js)                                       | Annexure PDF with `@react-pdf/renderer`.                                                                    |
+| [`pdf/route.js`](../../../../../../src/app/api/proposals/pdf/route.js)                                       | Annexure PDF through `renderPdf`.                                                                           |
 
 ## Permissions
 

@@ -8,10 +8,10 @@ import {
 /**
  * GET /api/cron/ticket-emails
  *
- * Scheduled worker for `ticket_email_outbox` (ADR-0014). Vercel Cron calls
- * this path every minute with `Authorization: Bearer <CRON_SECRET>`; a cron
- * invocation cannot carry a session cookie, so that header is the whole
- * authentication boundary.
+ * Scheduled worker for `ticket_email_outbox` (ADR-0014). The Cron Trigger in
+ * worker/index.ts calls this path every minute with
+ * `Authorization: Bearer <CRON_SECRET>`; a cron invocation cannot carry a
+ * session cookie, so that header is the whole authentication boundary.
  *
  * Responses:
  * - 503 when the endpoint (or the delivery SDK) is not configured, so the
@@ -21,13 +21,11 @@ import {
  * - 500 for an unexpected worker failure; the message stays generic and the
  *   real error is logged server-side only.
  *
- * The batch is bounded by `CRON_BATCH_LIMIT` and by `maxDuration`, so a slow
- * provider can never hold the invocation open past the platform limit.
+ * The batch is bounded by `CRON_BATCH_LIMIT`.
  */
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
 
 /** Bounded work per invocation; the next minute's run picks up the rest. */
 const CRON_BATCH_LIMIT = 20;

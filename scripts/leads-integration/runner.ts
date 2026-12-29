@@ -212,7 +212,7 @@ function makeHttp(baseUrl: string, getClientIp: () => string): LoginHttpClient {
 		sessionToken?: string
 	): Promise<HttpResponse> {
 		const headers = new Headers(init.headers);
-		headers.set('x-vercel-forwarded-for', getClientIp());
+		headers.set('cf-connecting-ip', getClientIp());
 		if (sessionToken) headers.set('Cookie', `session=${sessionToken}`);
 		const response = await fetch(`${baseUrl}${path}`, { ...init, headers });
 		const text = await response.text();
@@ -232,7 +232,7 @@ function makeHttp(baseUrl: string, getClientIp: () => string): LoginHttpClient {
 		get: (path, sessionToken) => request(path, { method: 'GET' }, sessionToken),
 		download: async (path, sessionToken) => {
 			const headers = new Headers();
-			headers.set('x-vercel-forwarded-for', getClientIp());
+			headers.set('cf-connecting-ip', getClientIp());
 			if (sessionToken) headers.set('Cookie', `session=${sessionToken}`);
 			const response = await fetch(`${baseUrl}${path}`, { headers });
 			return {
@@ -287,7 +287,7 @@ function makeHttp(baseUrl: string, getClientIp: () => string): LoginHttpClient {
 			const headers: Record<string, string> = {
 				'Content-Type': 'application/json',
 			};
-			headers['x-vercel-forwarded-for'] = clientIp ?? getClientIp();
+			headers['cf-connecting-ip'] = clientIp ?? getClientIp();
 			const response = await fetch(`${baseUrl}/api/login`, {
 				method: 'POST',
 				headers,
@@ -1779,28 +1779,20 @@ async function waitForHealth(
 }
 
 function startAppServer(resolved: ResolvedSafety, port: number): ChildProcess {
-	const nextBin = join(
-		process.cwd(),
-		'node_modules',
-		'next',
-		'dist',
-		'bin',
-		'next'
-	);
+	const viteBin = join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js');
 	const child = spawnWithAppLog(
 		process.execPath,
 		[
-			nextBin,
+			viteBin,
 			'dev',
-			// On Windows, Turbopack intermittently returns HTML 404s for API routes.
-			...(process.platform === 'win32' ? ['--webpack'] : []),
 			'--port',
 			String(port),
-			'--hostname',
+			'--strictPort',
+			'--host',
 			'127.0.0.1',
 		],
 		{
-			env: { ...process.env, ...resolved.serverEnv, PORT: String(port) },
+			env: { ...process.env, ...resolved.serverEnv },
 			cwd: process.cwd(),
 		},
 		process.env.GITHUB_ACTIONS === 'true'
@@ -1827,8 +1819,8 @@ async function stopTaskkillTree(pid: number): Promise<void> {
 async function stopAppServer(server: ChildProcess | null): Promise<void> {
 	if (!server || server.exitCode !== null || server.signalCode !== null) return;
 	// On Windows the dev server is a CMD-spawned tree; killing only the
-	// parent orphans children that keep the port and .next/dev lock. Kill
-	// the whole tree first and await it — never SIGTERM the parent alone.
+	// parent orphans children that keep the port. Kill the whole tree first
+	// and await it — never SIGTERM the parent alone.
 	if (process.platform === 'win32' && server.pid !== undefined) {
 		await stopTaskkillTree(server.pid);
 	}

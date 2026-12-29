@@ -18,7 +18,7 @@ Two report families have their own guides because their gates and command surfac
 | [`manhours-billing/route.ts`](../../../../../../src/app/api/reports/manhours-billing/route.ts)                                   | Monthly or annual billing rows.                                                                         |
 | [`manhours-billing/download/route.ts`](../../../../../../src/app/api/reports/manhours-billing/download/route.ts)                 | Billing Excel.                                                                                          |
 | [`project-activities/route.js`](../../../../../../src/app/api/reports/project-activities/route.js)                               | Project → discipline → activity → member tree.                                                          |
-| [`project-activities/download/route.ts`](../../../../../../src/app/api/reports/project-activities/download/route.ts)             | PDF through Chromium.                                                                                   |
+| [`project-activities/download/route.ts`](../../../../../../src/app/api/reports/project-activities/download/route.ts)             | PDF through Browser Run.                                                                                |
 | [`project-activities/download/excel/route.ts`](../../../../../../src/app/api/reports/project-activities/download/excel/route.ts) | Excel through `exceljs`.                                                                                |
 | [`project-manhours/route.ts`](../../../../../../src/app/api/reports/project-manhours/route.ts)                                   | Project × April–March Logged Hours matrix for one financial year.                                       |
 | [`project-manhours/contributors/route.ts`](../../../../../../src/app/api/reports/project-manhours/contributors/route.ts)         | Contributor breakdown behind one Project month cell.                                                    |
@@ -56,8 +56,8 @@ Two report families have their own guides because their gates and command surfac
 
 ## Exports
 
-- Excel routes use `exceljs`, listed in `next.config.ts` as a server external. They return `.xlsx` bytes with `Content-Disposition` and `Cache-Control: no-store`; filenames come from the report's `excel-template` module.
-- Project Activities PDF launches `puppeteer` with `@sparticuz/chromium` on Vercel and a local browser elsewhere. It pre-renders HTML, blocks non-local requests, sets `maxDuration = 60`, and closes the browser in `finally`.
+- Excel routes use `exceljs`. They return `.xlsx` bytes with `Content-Disposition` and `Cache-Control: no-store`; filenames come from the report's `excel-template` module.
+- Project Activities PDF renders pre-built HTML through `renderPdf()` on Cloudflare Browser Run. It blocks non-local requests and closes the browser in `finally`.
 - The Lead Audit workbook is a separate route with `reports:export`; see the [Lead Audit guide](lead-audit/README.md).
 - Exports and JSON routes duplicate their gate code. A permission change must land in every handler, not only the shared helper.
 

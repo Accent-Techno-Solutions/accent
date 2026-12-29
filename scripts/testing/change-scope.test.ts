@@ -18,7 +18,7 @@ const RUNTIME_PATHS = [
 	'drizzle.config.ts',
 	'next.config.ts',
 	'package.json',
-	'package-lock.json',
+	'pnpm-lock.yaml',
 	'vitest.config.ts',
 	'scripts/testing/ci-scope.ts',
 	'.github/workflows/checks.yml',

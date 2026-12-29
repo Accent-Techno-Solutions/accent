@@ -21,9 +21,6 @@ function safeParse(json, fallback = []) {
 const userCache = new Map();
 const USER_CACHE_TTL = 60 * 1000; // 60 s (ADR-0013) — bounds cross-instance revocation/deactivation
 const MAX_CACHE_SIZE = 500;
-// In-flight dedup: if two requests arrive for the same cold-cache user simultaneously,
-// share the single pending DB promise instead of both creating a connection.
-const pendingUserFetches = new Map();
 
 function getCachedUser(tokenHash, allowExpired = false) {
 	const entry = userCache.get(tokenHash);
@@ -62,7 +59,8 @@ function invalidateUserCache(userId) {
 export { invalidateUserCache };
 
 // Load current user from cookie and DB (includes role permissions)
-// Uses in-memory cache + in-flight deduplication to minimise DB connections.
+// Uses an in-memory cache to minimise DB connections. Concurrent cold requests
+// each query: on Workers a request must not await another request's I/O.
 export async function getCurrentUser(request, options = {}) {
 	const token = request?.cookies?.get?.('session')?.value;
 	if (!token) return null;
@@ -72,21 +70,9 @@ export async function getCurrentUser(request, options = {}) {
 	if (!options.skipCache) {
 		const cached = getCachedUser(tokenHash);
 		if (cached) return cached;
-
-		// If another concurrent request is already fetching this user, share its promise
-		// instead of opening a second DB connection for the same data.
-		if (pendingUserFetches.has(tokenHash)) {
-			return pendingUserFetches.get(tokenHash);
-		}
 	}
 
-	const promise = _fetchUserFromDb(tokenHash);
-
-	if (!options.skipCache) {
-		pendingUserFetches.set(tokenHash, promise);
-		promise.finally(() => pendingUserFetches.delete(tokenHash));
-	}
-	return promise;
+	return _fetchUserFromDb(tokenHash);
 }
 
 /**

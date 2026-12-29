@@ -16,7 +16,7 @@ Production uses MariaDB 10.11.15. Test database-specific behavior against MariaD
 
 All active migrations use Accent's custom Drizzle runner. The 68 translated Knex
 migrations live in `drizzle/history/`; `drizzle/history/manifest.json` preserves
-their original filenames as stable IDs and fixes their order. `npm run migrate`
+their original filenames as stable IDs and fixes their order. `pnpm run migrate`
 adopts an exact existing `knex_migrations` prefix without replay and runs every
 translated callback on a fresh database. There are two exact legacy exceptions:
 
@@ -40,16 +40,16 @@ Generate a custom migration with an empty SQL file. Write and review the
 forward MariaDB SQL, then commit the whole migration folder:
 
 ```sh
-npm run migrate:make -- --name descriptive_name
-npm run migrate
-npm run migrate:status
+pnpm run migrate:make --name descriptive_name
+pnpm run migrate
+pnpm run migrate:status
 ```
 
 Do not recreate `drizzle/meta/_journal.json`. Kit v3 stores snapshots beside the
 SQL in each migration folder.
 
 Never use schema push, batch down, `drizzle-kit migrate`, or the ORM migrator.
-`npm run migrate` is the only apply route. Drizzle v1 tries to upgrade Accent's
+`pnpm run migrate` is the only apply route. Drizzle v1 tries to upgrade Accent's
 unchanged ledger with `name` and `applied_at` columns and cannot match the
 synthetic historical IDs. The runner Zod-validates v3 folder metadata, rejects
 missing SQL, and records native migrations in the same ordered ledger under the
@@ -59,7 +59,7 @@ hashes remain unchanged. Same-second folders stay ordered, but renaming an
 applied folder fails even when its SQL and second are unchanged. Correct
 mistakes with another forward migration and recover from verified MariaDB
 backups. The configured
-`npm run migrate:prod` and `npm run migrate:prod:status` commands are only for
+`pnpm run migrate:prod` and `pnpm run migrate:prod:status` commands are only for
 explicitly approved production work; local commands must stay on loopback
 development or disposable databases.
 
@@ -76,12 +76,12 @@ matching the migration's generated columns and unique keys.
 Failures list only the affected CHECK constraint or unique key with violation
 row or duplicate-group counts; raw personal identifiers and salary values are
 not printed. The preflight does not repair data, drop objects, or change the
-Knex or Drizzle ledgers. Correct the reported rows and rerun `npm run migrate`.
+Knex or Drizzle ledgers. Correct the reported rows and rerun `pnpm run migrate`.
 Status commands and historical `--through` runs do not execute this preflight.
 
 For disposable verification, use a loopback database whose name identifies the
 test, prepare it with the hardening migration pending, seed violating rows, and
-run `npm run migrate` with explicit `DEV_DB_*` and `DB_*` variables. Confirm the
+run `pnpm run migrate` with explicit `DEV_DB_*` and `DB_*` variables. Confirm the
 error reports all violations, no hardening `ALTER` or ledger change occurred,
 then correct the rows and confirm the migration applies with 0 pending. Remove
 the disposable database when finished.
@@ -93,7 +93,7 @@ Before running the harness:
 1. Select a loopback host and a disposable database name containing `integration`.
 2. Keep tests away from development, staging, production, and configured branch databases.
 3. Set `INTEGRATION_DB_HOST=127.0.0.1`, `INTEGRATION_DB_PORT=33369`, `INTEGRATION_DB_USER=root`, `INTEGRATION_DB_PASSWORD=`, and `INTEGRATION_DB_NAME` in the shell, not `.env`.
-4. Run `npm run test:integration`.
+4. Run `pnpm run test:integration`.
 
 The harness creates and drops its database. It refuses unsafe targets and never reuses an existing database.
 See the [leads integration guide](../app/leads/integration.md) for execution details.
@@ -102,15 +102,15 @@ See the [leads integration guide](../app/leads/integration.md) for execution det
 
 GitHub Actions runs the Leads authenticated HTTP integration, then the full suite in the `e2e` job. Both use the job's MariaDB 10.11 service. The full suite runs each [registered spec group](../../scripts/e2e/groups.ts) in its own disposable database and loopback app. This isolates the real sign-in request budget without changing the rate limiter. Browser groups still run after a Leads failure, and a final step fails the job.
 
-Only debug locally with explicit authorization and `--local-run-reason`. Do not run `npx playwright test` directly or point the harness at a shared server.
+Only debug locally with explicit authorization and `--local-run-reason`. Do not run `pnpm exec playwright test` directly or point the harness at a shared server.
 
 GitHub Actions runs this harness on `ubuntu-latest` with Node 26 against a MariaDB 10.11 service. Use its failure artifacts before considering local reproduction. The commands below are for authorized local debugging only. The [testing and verification rules](../standards/verification.md) are canonical.
 
 ### First-time setup
 
 1. Use Node 26 (`package.json` engines is `26.x`).
-2. Run `npm ci`.
-3. Install Chromium once with `npm run test:e2e:install`. On Linux CI use `npx playwright install --with-deps chromium` so system libraries are installed too.
+2. Run `pnpm install --frozen-lockfile`.
+3. Install Chromium once with `pnpm run test:e2e:install`. On Linux CI use `pnpm exec playwright install --with-deps chromium` so system libraries are installed too.
 4. Use MariaDB 10.11.x. Production is 10.11.15; the harness refuses MySQL and other MariaDB lines.
 
 ### Authorized local debugging
@@ -123,12 +123,12 @@ $env:INTEGRATION_DB_PORT = '33369'
 $env:INTEGRATION_DB_USER = 'root'
 $env:INTEGRATION_DB_PASSWORD = ''
 $env:INTEGRATION_DB_NAME = 'accent_integration_e2e'
-npm run test:e2e -- --local-run-reason "browser-only failure investigation" --ui
+pnpm run test:e2e --local-run-reason "browser-only failure investigation" --ui
 ```
 
 The harness derives a unique database name from `INTEGRATION_DB_NAME` for every invocation, so the name must contain `integration`. It refuses production, staging, development, and configured branch names, non-loopback hosts, existing databases, and unsupported database versions.
 
-The app port is selected from an available loopback port. Set `E2E_PORT` only when diagnosing a conflict; an occupied port fails the run instead of attaching to the process that owns it. An existing `.next/dev/lock` or `.next/lock` also fails the run. Stop the process that owns the lock, confirm its PID is gone, then remove the stale lock before retrying.
+The app port is selected from an available loopback port. Set `E2E_PORT` only when diagnosing a conflict; an occupied port fails the run instead of attaching to the process that owns it.
 
 Migrations receive the resolved database port directly. Every child process is pinned to `DEV_DB_*`, `STAGING_DB_*`, `PROD_DB_*`, `DB_HOST`, and `DB_PORT` for the disposable database. Setup proves the running app uses that database by authenticating a short-lived probe user created only in it.
 
@@ -139,12 +139,12 @@ Restart only for migrations, startup fixture hooks, pinned environment changes, 
 If an authorized investigation specifically needs a one-shot reproduction, state that reason explicitly:
 
 ```powershell
-npm run test:e2e -- --local-run-reason "reproduce CI payroll failure" --grep "payroll review"
+pnpm run test:e2e --local-run-reason "reproduce CI payroll failure" --grep "payroll review"
 ```
 
 Both `--local-run-reason "reason"` and `--local-run-reason=reason` are accepted. The harness consumes that option instead of forwarding it to Playwright. UI mode also requires a reason. Only GitHub Actions receives reason-free execution; setting `CI=true` alone does not enable it. Do not spoof CI environment variables or use local E2E as routine final verification.
 
-Pass a spec path or `--grep` after the harness option to focus on one runtime. Open the focused HTML report with `npm run test:e2e:report`. The full CI run stores separate reports and traces under `e2e/artifacts/groups/`.
+Pass a spec path or `--grep` after the harness option to focus on one runtime. Open the focused HTML report with `pnpm run test:e2e:report`. The full CI run stores separate reports and traces under `e2e/artifacts/groups/`.
 
 ### Fixture ownership and cleanup
 
@@ -157,16 +157,15 @@ export async function cleanup(context): Promise<void>; // optional
 
 The context provides `runtime` (base URL, run tag, disposable database), a harness-owned independent `reader`, and `namespace(workerIndex, suffix?)`. Fixture names use `E2E-<issue>-<run>-<worker>` and must be shortened with `fitIdentifier` for narrow columns such as `employees.employee_id` (20 characters). Tests should open their own reader through `e2e/support/runtime.ts`.
 
-Cleanup runs after both success and failure and drops the database, closes connections, stops the owned app process tree on Windows and Linux, and removes only the dev lock that names the owned process. Setup failures still run cleanup; a cleanup failure fails the command.
+Cleanup runs after both success and failure and drops the database, closes connections, and stops the owned app process tree on Windows and Linux. Setup failures still run cleanup; a cleanup failure fails the command.
 
 ### Failure diagnosis
 
 - Missing `INTEGRATION_DB_*`: the command fails before creating anything. Export them in the shell, not `.env`.
 - Unsupported database version: use MariaDB 10.11, matching production.
-- `.next/dev/lock` or `.next/lock` exists: an unowned dev server or build may be running. Stop it first; never delete the lock while its PID is alive.
 - Port already in use: another process owns `E2E_PORT`. Stop it or unset `E2E_PORT`.
 - App-target verification failed: the probe login did not reach the disposable database. Check for inherited database settings and that `DB_HOST`/`DB_PORT` point at loopback MariaDB.
 - Playwright reports no tests: confirm the filter matches a file or title in [`e2e/specs/`](../../e2e/specs/). Full runs also require each spec in exactly one runtime group.
-- Browser missing: run `npm run test:e2e:install`.
+- Browser missing: run `pnpm run test:e2e:install`.
 
 The historical 41-spec suite was removed on 2026-10-10 and is archived at tag `e2e-v1`. The current scope and rules are in [Testing and verification](../standards/verification.md).

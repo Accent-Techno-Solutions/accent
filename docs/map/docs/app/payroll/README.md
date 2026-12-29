@@ -34,7 +34,7 @@ The [operator guide](../../../../../docs/app/payroll/operator-guide.md) is the c
 
 ## Workarounds and traps
 
-- `npm run migrate` is the only local apply route. Production uses `npm run migrate:prod -- --through 20261115140000_salary_profile_revisions.ts` only after target selection. The rollout has no supported batch-down; recovery uses a verified backup.
+- `pnpm run migrate` is the only local apply route. Production uses `pnpm run migrate:prod --through 20261115140000_salary_profile_revisions.ts` only after target selection. The rollout has no supported batch-down; recovery uses a verified backup.
 - The review CLI refuses non-loopback and production-like targets by design. Auditing production requires a disposable copy, not a weakened guard.
 - The CLI documentation says Node 24 while the repository engines say Node 26. Follow the repository runtime for application work; treat the CLI note as dated.
 - The `--through` value is the original `.ts` filename, the stable manifest ID, not a folder timestamp.

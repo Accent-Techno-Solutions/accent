@@ -26,10 +26,10 @@ Read [ADR-0040](../../../../../docs/adr/0040-frappe-payroll-calculation-on-accen
 The [MariaDB integration probe](../../../../../src/server/payroll/frappe-mariadb.integration.test.ts) is opt-in. It uses the [local database safety contract](../../../../agents/local-database.md) to create and remove a fresh loopback database. Supply `INTEGRATION_DB_HOST`, `INTEGRATION_DB_PORT`, `INTEGRATION_DB_USER`, and `INTEGRATION_DB_PASSWORD` in the shell, then run:
 
 ```sh
-ACCENT_PAYROLL_DB_TEST=1 npm run test:unit -- src/server/payroll/frappe-mariadb.integration.test.ts
+ACCENT_PAYROLL_DB_TEST=1 pnpm run test:unit src/server/payroll/frappe-mariadb.integration.test.ts
 ```
 
-The [Frappe source probe](../../../../../src/server/payroll/frappe-source.integration.test.ts) is also opt-in. With the sibling `../frappe-review/` checkouts and Python available, run `ACCENT_FRAPPE_SOURCE_TEST=1 npm run test:unit -- src/server/payroll/frappe-source.integration.test.ts`. It executes selected upstream HRMS and India Payroll formula methods through [scripts/payroll/frappe-source-oracle.py](../../../../../scripts/payroll/frappe-source-oracle.py); without the variable Vitest skips it and does not start Python.
+The [Frappe source probe](../../../../../src/server/payroll/frappe-source.integration.test.ts) is also opt-in. With the sibling `../frappe-review/` checkouts and Python available, run `ACCENT_FRAPPE_SOURCE_TEST=1 pnpm run test:unit src/server/payroll/frappe-source.integration.test.ts`. It executes selected upstream HRMS and India Payroll formula methods through [scripts/payroll/frappe-source-oracle.py](../../../../../scripts/payroll/frappe-source-oracle.py); without the variable Vitest skips it and does not start Python.
 
 ## Storage
 

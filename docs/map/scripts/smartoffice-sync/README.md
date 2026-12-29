@@ -6,15 +6,15 @@ The poller reads punches from an on-premises SQL Server, then POSTs them to the 
 
 ## Files
 
-| File                                                                        | Responsibility                                                            |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [sync.mjs](../../../../scripts/smartoffice-sync/sync.mjs)                   | Port resolution, shard query, transform, batching, retry, state, logging. |
-| [.env.example](../../../../scripts/smartoffice-sync/.env.example)           | Settings template.                                                        |
-| [package.json](../../../../scripts/smartoffice-sync/package.json)           | Private ESM package; `mssql` only.                                        |
-| [package-lock.json](../../../../scripts/smartoffice-sync/package-lock.json) | Locked dependency tree.                                                   |
-| [task.xml](../../../../scripts/smartoffice-sync/task.xml)                   | Task Scheduler template with substitution tokens.                         |
-| [setup-task.bat](../../../../scripts/smartoffice-sync/setup-task.bat)       | Fills the template, registers the task, runs one pass.                    |
-| [README.md](../../../../scripts/smartoffice-sync/README.md)                 | Operator setup, settings, guarantees, troubleshooting.                    |
+| File                                                                  | Responsibility                                                            |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [sync.mjs](../../../../scripts/smartoffice-sync/sync.mjs)             | Port resolution, shard query, transform, batching, retry, state, logging. |
+| [.env.example](../../../../scripts/smartoffice-sync/.env.example)     | Settings template.                                                        |
+| [package.json](../../../../scripts/smartoffice-sync/package.json)     | Private ESM package; `mssql` only.                                        |
+| [pnpm-lock.yaml](../../../../scripts/smartoffice-sync/pnpm-lock.yaml) | Locked dependency tree.                                                   |
+| [task.xml](../../../../scripts/smartoffice-sync/task.xml)             | Task Scheduler template with substitution tokens.                         |
+| [setup-task.bat](../../../../scripts/smartoffice-sync/setup-task.bat) | Fills the template, registers the task, runs one pass.                    |
+| [README.md](../../../../scripts/smartoffice-sync/README.md)           | Operator setup, settings, guarantees, troubleshooting.                    |
 
 ## Runtime behaviour
 

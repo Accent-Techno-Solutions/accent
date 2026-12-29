@@ -14,7 +14,7 @@ export interface E2EInvocation {
 }
 
 /**
- * Plans one `npm run test:e2e` invocation without touching the filesystem,
+ * Plans one `pnpm run test:e2e` invocation without touching the filesystem,
  * database, or process environment. Harness-owned flags are removed before
  * Playwright sees the arguments; every other argument keeps its order.
  *
@@ -77,7 +77,7 @@ export function resolveE2EInvocation(
 				'Refusing a local E2E run without an explicit reason.',
 				'Routine E2E runs in GitHub Actions; use focused Vitest suites for local verification.',
 				'Explicitly authorized browser-only debugging may pass a reason:',
-				`  npm run test:e2e -- ${REASON_EXAMPLE} --ui`,
+				`  pnpm run test:e2e ${REASON_EXAMPLE} --ui`,
 			].join('\n')
 		);
 	}

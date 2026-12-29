@@ -245,7 +245,7 @@ Verification record:
   `accent_integration_399_red` was dropped after the run.
 - **2026-11-03 — green:** all 84 authenticated HTTP scenarios passed against
   disposable MariaDB 10.11.15, including `lead-audit-intake`.
-  `npm run verify` passed: production build, 122 test files, and 1,421 tests.
+  `pnpm run verify` passed: production build, 122 test files, and 1,421 tests.
 - **2026-11-03 — browser:** exercised Apply/Reset, filtered metric drill-downs,
   source labels, loading, empty and failed-request states, and denied page access.
   The May fixture showed eight recorded Leads, seven dated enquiries, and one

@@ -7,8 +7,6 @@ import {
 	PERMISSIONS,
 } from '@/utils/api-permissions';
 
-// vercel preview test
-
 export async function GET(request) {
 	// RBAC check
 	const auth = await ensurePermission(

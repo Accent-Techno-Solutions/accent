@@ -33,8 +33,8 @@ The setup guide is current operator documentation. The webhook document is a pla
 - Verifying the root domain proves the right to send from any address there. It does not move the support mailbox; Microsoft 365 keeps receiving replies.
 - Keep the root MX, the `MS=` ownership TXT, and the Microsoft-only root SPF. Resend's SPF belongs to the `send` subdomain.
 - Newer Resend domains may return two CNAMEs instead of MX + TXT. Use whichever record set the created domain shows, and leave CNAMEs DNS-only.
-- The CLI login is not application configuration. Create a separate sending-only key and set it as `RESEND_API_KEY` in Vercel.
-- Changing environment variables requires a redeploy. A missing key, origin, sender, or secret leaves jobs pending or makes the route return 503; it does not spend retries.
+- The CLI login is not application configuration. Create a separate sending-only key and set it as the `RESEND_API_KEY` Worker secret.
+- Set Worker secrets with `pnpm exec cf workers secrets update <NAME> --worker accent --type secret_text`. A missing key, origin, sender, or secret leaves jobs pending or makes the route return 503; it does not spend retries.
 - Retry idempotency holds for Resend's 24-hour window. A manual replay after that can duplicate a send.
 - The webhook plan accepts an unknown `email_id` harmlessly, rejects a tampered signature with 401, and writes one event per provider event id.
 - The plan leaves complaint suppression, event retention, and automatic bounce blocking as open decisions. Do not describe them as settled.

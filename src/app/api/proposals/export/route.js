@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { dbConnect } from '@/utils/database';
+import { query } from '@/utils/database';
 import { escapeHtml } from '@/lib/escape-html';
+import { readPublicAsset } from '@/lib/public-asset';
 import {
 	ensurePermission,
 	RESOURCES,
@@ -17,46 +18,27 @@ export async function GET(request) {
 	if (authResult instanceof Response) return authResult;
 	if (!authResult.authorized) return authResult.response;
 
-	let pool;
 	try {
-		pool = await dbConnect();
 		const url = new URL(request.url);
 		const id = url.searchParams.get('id');
 
 		let rows;
 		if (id) {
-			const [r] = await pool.execute(
+			const [r] = await query(
 				'SELECT * FROM proposals WHERE id = ? AND isDelete = 0 LIMIT 1',
 				[id]
 			);
 			rows = r;
 		} else {
-			const [r] = await pool.execute(
+			const [r] = await query(
 				'SELECT * FROM proposals WHERE isDelete = 0 ORDER BY created_at DESC'
 			);
 			rows = r;
 		}
 
-		const fs = await import('fs');
-		const path = await import('path');
-		const templateCandidate = path.join(
-			process.cwd(),
-			'public',
-			'templates',
-			'proposal_format.docx'
-		);
-		const templateFallback = path.join(
-			process.cwd(),
-			'public',
-			'proposal_format.docx'
-		);
-		const templatePath = fs.existsSync(templateCandidate)
-			? templateCandidate
-			: templateFallback;
-		const useTemplate = id && fs.existsSync(templatePath);
-
 		// ----------------- DOCX TEMPLATE EXPORT -----------------
-		if (useTemplate) {
+		if (id) {
+			const template = await readPublicAsset('/templates/proposal_format.docx');
 			try {
 				const PizZip =
 					(await import('pizzip')).default || (await import('pizzip'));
@@ -64,8 +46,7 @@ export async function GET(request) {
 					(await import('docxtemplater')).default ||
 					(await import('docxtemplater'));
 
-				const content = fs.readFileSync(templatePath);
-				const zip = new PizZip(content);
+				const zip = new PizZip(template);
 				const doc = new Docxtemplater(zip, {
 					paragraphLoop: true,
 					linebreaks: true,
@@ -89,8 +70,6 @@ export async function GET(request) {
 							return;
 						} catch {
 							/* not JSON */
-						} finally {
-							if (pool) pool.release();
 						}
 					}
 					data[k] = s;
@@ -229,8 +208,7 @@ export async function GET(request) {
 				try {
 					const PizZip =
 						(await import('pizzip')).default || (await import('pizzip'));
-					const content2 = fs.readFileSync(templatePath);
-					const zip2 = new PizZip(content2);
+					const zip2 = new PizZip(template);
 					const docXmlPath = 'word/document.xml';
 					let docXml = zip2.file(docXmlPath).asText();
 

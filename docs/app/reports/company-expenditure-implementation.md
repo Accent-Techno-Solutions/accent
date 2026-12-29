@@ -802,7 +802,7 @@ Rules:
   `petty_cash_expenses:approve`. A rate is evidence for one currency pair: a
   currency change never inherits the stored rate (a same-currency pair clears
   the triple; a new convertible pair without the fresh triple is `422
-conversion_evidence_required`). A NULL original currency is unknown, never
+  conversion_evidence_required`). A NULL original currency is unknown, never
   INR: such rows are excluded from every currency subtotal and disclosed as
   `petty_cash.unknown_currency.count`.
 
@@ -901,7 +901,7 @@ fixture amounts:
   soft delete; confirmed spending is frozen (`409 cost_recognized`); a voucher
   edit updates the one funding row and never spending; funding below spending
   is `409 funding_below_spend`; a voucher with spending is `409
-voucher_has_spending`; a voucher with no spending deletes with its mirror;
+  voucher_has_spending`; a voucher with no spending deletes with its mirror;
 - stale commands are `409 version_conflict`, reject/cancel demand a reason, and
   a cancelled spend keeps its row, recognized amount, and journal history;
 - the petty-cash clerk can record but is refused recognition (`403`), and a
@@ -1004,7 +1004,7 @@ employer contributions — e.g. ₹26,000 gross + ₹750 gratuity):
 Use an isolated database for repeatable verification:
 
 ```powershell
-npx cross-env E2E_DB_NAME=accent_crm_dev_muse_e2e_expenditure npm run e2e
+npx cross-env E2E_DB_NAME=accent_crm_dev_muse_e2e_expenditure pnpm run e2e
 ```
 
 > **2026-10-10:** this command no longer works. The E2E harness was removed
@@ -1218,7 +1218,7 @@ source of the same module, not a second store:
   (`basis='candidate'`, `review_state='pending_review'`). It never merges
   identity or totals, and `recognize` is refused with
   `duplicate_review_pending` until the reviewer decides. `POST
-/api/admin/other-expenses/{id}/review` with `confirm_copy` links the entry as
+  /api/admin/other-expenses/{id}/review` with `confirm_copy` links the entry as
   a receipt copy (a candidate becomes `basis='document'`), `reject_copy`
   rejects only the stored pending candidate — a different requested target is
   refused with `link_target_mismatch` rather than written over the preserved
@@ -1228,8 +1228,8 @@ source of the same module, not a second store:
   lists open entries with the fields they are missing, and recognition refuses
   without a classification (existing `recognition_blockers`).
 - **Commands and authorization**: `POST
-/api/admin/other-expenses/{id}/commands` carries `update | submit |
-recognize | reject | cancel` with `expected_version`; update/submit need
+  /api/admin/other-expenses/{id}/commands` carries `update | submit |
+  recognize | reject | cancel` with `expected_version`; update/submit need
   `other_expenses:update`, recognize/reject/cancel need
   `other_expenses:approve`. Register `PUT` refuses the versioned financial
   fields (`financial_fields_versioned`) and a recognized row (`cost_recognized`);

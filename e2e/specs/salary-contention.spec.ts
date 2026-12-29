@@ -1,7 +1,7 @@
 /**
  * Issue #446 — deterministic Salary Profiles contention proof.
  *
- * These tests run under the owned `npm run test:e2e` harness: the disposable
+ * These tests run under the owned `pnpm run test:e2e` harness: the disposable
  * MariaDB database, migrations, fixture hooks and owned Next process all belong
  * to that harness. The browser is not involved; the scenarios drive the exported
  * salary command, generation and durable-use seams over separate real

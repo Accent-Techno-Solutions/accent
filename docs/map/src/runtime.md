@@ -39,7 +39,7 @@ The limiter runs only on `/api` and skips `OPTIONS`.
 `auth` and `heavy` count in MySQL fixed windows shared across instances; `session`, `dashboard`, and `api` use a per-instance in-memory map.
 DB-backed buckets throttle until the window ends; memory-backed categories also apply a block period.
 
-Identity uses only the platform-set `x-vercel-forwarded-for` header and a session token the proxy actually validated. Client-supplied `x-forwarded-for` is ignored; a missing trusted header keys as `unknown`, and a caller without a validated session keys as `anon`.
+Identity uses only the platform-set `cf-connecting-ip` header and a session token the proxy actually validated. Client-supplied `x-forwarded-for` is ignored; a missing trusted header keys as `unknown`, and a caller without a validated session keys as `anon`.
 The `heavy` category is selected by `export`, `download`, or `bulk` appearing anywhere in the API path, after the more specific auth, session, and dashboard checks.
 
 A 429 carries `Retry-After` and the `X-RateLimit-*` headers.
@@ -49,12 +49,12 @@ Limiter storage and the session probe fail differently: a rate-limit database er
 
 - The proxy authenticates only; every handler still authorizes its resource with `ensurePermission` or another approved guard. [ADR-0011](../../../docs/adr/0011-session-validation-in-proxy-and-handlers.md) owns that split and the `src/proxy.ts` placement beside `src/app`.
 - Session verdicts, valid or invalid, are cached per instance. The bound is set by ADR-0011 and ADR-0013, so revocation and deactivation propagate within it.
-- [`next.config.ts`](../../../next.config.ts) raises the proxy body buffer to `28mb` because Next buffers request bodies when a proxy runs. The upload route still enforces its own 20 MB limit and rasterizes images.
 - The proxy imports relative modules on purpose. It must not share the application module graph or `globalThis.__dbPool`.
+- On Cloudflare Workers, `src/utils/request-scope.ts` owns both the proxy pool and the app pool per request. `worker/index.ts` closes them after the response body and tracked work settle.
 
 ## Workarounds and traps
 
-- A local request without `x-vercel-forwarded-for` is limited as `unknown`; manual API testing can consume a shared bucket.
+- A local request without `cf-connecting-ip` is limited as `unknown`; manual API testing can consume a shared bucket.
 - The `heavy` match is a substring test, not a route-segment test.
 - A non-limited public route returns early and receives no proxy-set cache-control or rate-limit headers.
 - `cleanupRateLimitStore()` does not await the database sweep; failures are logged inside the store.
@@ -65,7 +65,7 @@ Limiter storage and the session probe fail differently: a rate-limit database er
 - [`e2e/specs/session.spec.ts`](../../../e2e/specs/session.spec.ts) covers a signed-out redirect, a wrong-password 401, and an employee redirected away from the admin dashboard.
 - [`src/utils/session.test.ts`](../../../src/utils/session.test.ts) covers session token and revocation helpers, not proxy routing.
 - No focused unit test of `src/proxy.ts` was found.
-- ADR-0011's `npm run build:e2e` check is historical; that script is absent from current `package.json`. Use the [verification map](../../../docs/agents/verification-map.md) and [testing rules](../../standards/verification.md).
+- ADR-0011's `pnpm run build:e2e` check is historical; that script is absent from current `package.json`. Use the [verification map](../../../docs/agents/verification-map.md) and [testing rules](../../standards/verification.md).
 
 ## Related context
 

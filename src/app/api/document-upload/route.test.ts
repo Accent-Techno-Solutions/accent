@@ -1,22 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { env } from 'cloudflare:workers';
 import { NextResponse } from 'next/server';
 import type * as ProjectRightsModule from '@/lib/project-rights';
 
-const {
-	mockQuery,
-	mockWriteFile,
-	mockMkdir,
-	mockUnlink,
-	mockReadFile,
-	mockExistsSync,
-} = vi.hoisted(() => ({
-	mockQuery: vi.fn(),
-	mockWriteFile: vi.fn().mockResolvedValue(undefined),
-	mockMkdir: vi.fn().mockResolvedValue(undefined),
-	mockUnlink: vi.fn().mockResolvedValue(undefined),
-	mockReadFile: vi.fn().mockResolvedValue(Buffer.from('sample-file-content')),
-	mockExistsSync: vi.fn().mockReturnValue(true),
-}));
+const { mockQuery } = vi.hoisted(() => ({ mockQuery: vi.fn() }));
+
+const files = { get: vi.fn(), put: vi.fn(), delete: vi.fn() };
+Object.assign(env, { FILES: files });
 
 vi.mock('@/utils/database', () => ({
 	query: (...args: unknown[]) => mockQuery(...args),
@@ -103,43 +93,15 @@ vi.mock('@/utils/api-permissions', async (importOriginal) => {
 	};
 });
 
-vi.mock('fs/promises', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('fs/promises')>();
-	return {
-		...actual,
-		default: {
-			...actual,
-			writeFile: (...args: unknown[]) => mockWriteFile(...args),
-			mkdir: (...args: unknown[]) => mockMkdir(...args),
-			unlink: (...args: unknown[]) => mockUnlink(...args),
-			readFile: (...args: unknown[]) => mockReadFile(...args),
-		},
-		writeFile: (...args: unknown[]) => mockWriteFile(...args),
-		mkdir: (...args: unknown[]) => mockMkdir(...args),
-		unlink: (...args: unknown[]) => mockUnlink(...args),
-		readFile: (...args: unknown[]) => mockReadFile(...args),
-	};
-});
-
-vi.mock('fs', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('fs')>();
-	return {
-		...actual,
-		default: {
-			...actual,
-			existsSync: (...args: unknown[]) => mockExistsSync(...args),
-		},
-		existsSync: (...args: unknown[]) => mockExistsSync(...args),
-	};
-});
-
 describe('SEC-06 & SEC-10 — Document Upload, IDOR, and Authenticated Downloads', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockQuery.mockReset();
 		mockRequireProjectAccess.mockReset();
 		currentMockUser = null;
-		mockExistsSync.mockReturnValue(true);
+		files.get.mockImplementation(
+			async () => new Response('sample-file-content').body
+		);
 	});
 
 	describe('POST /api/document-upload', () => {
@@ -268,13 +230,11 @@ describe('SEC-06 & SEC-10 — Document Upload, IDOR, and Authenticated Downloads
 				/^\/api\/document-upload\/download\?id=/
 			);
 
-			// Verify file saved in private/documents without entity_id in path (SEC-10)
-			expect(mockWriteFile).toHaveBeenCalled();
-			const [writtenPath] = mockWriteFile.mock.calls[0];
-			expect(writtenPath).toContain('private');
-			expect(writtenPath).toContain('documents');
-			expect(writtenPath).not.toContain('project_10');
-			expect(writtenPath).toMatch(/[0-9a-f-]{36}\.pdf$/);
+			// Stored under a UUID key without the entity id (SEC-10)
+			expect(files.put).toHaveBeenCalledTimes(1);
+			const [storedKey, storedBytes] = files.put.mock.calls[0];
+			expect(storedKey).toMatch(/^documents\/[0-9a-f-]{36}\.pdf$/);
+			expect(Buffer.from(storedBytes).toString()).toBe('mock-file-content');
 
 			// Verify DB record
 			const [insertSql, insertParams] = mockQuery.mock.calls[0];
@@ -498,7 +458,7 @@ describe('SEC-06 & SEC-10 — Document Upload, IDOR, and Authenticated Downloads
 
 			const res = await DELETE(req);
 			expect(res.status).toBe(200);
-			expect(mockUnlink).toHaveBeenCalled();
+			expect(files.delete).toHaveBeenCalledWith('documents/doc-uuid-123.pdf');
 		});
 
 		it('denies deletion when the project has no upload edit right', async () => {
@@ -532,7 +492,7 @@ describe('SEC-06 & SEC-10 — Document Upload, IDOR, and Authenticated Downloads
 
 			const res = await DELETE(req);
 			expect(res.status).toBe(403);
-			expect(mockUnlink).not.toHaveBeenCalled();
+			expect(files.delete).not.toHaveBeenCalled();
 		});
 	});
 
@@ -631,7 +591,6 @@ describe('SEC-06 & SEC-10 — Document Upload, IDOR, and Authenticated Downloads
 				],
 			]);
 			grantProjectAccess({ read: true, edit: false });
-			mockExistsSync.mockReturnValue(true);
 
 			const { GET } = await import('@/app/api/document-upload/download/route');
 			const req = new Request(
@@ -663,7 +622,7 @@ describe('SEC-06 & SEC-10 — Document Upload, IDOR, and Authenticated Downloads
 				],
 			]);
 			mockQuery.mockResolvedValueOnce([[{ id: 8 }]]); // purchase order exists
-			mockExistsSync.mockReturnValue(false); // file missing on disk
+			files.get.mockResolvedValueOnce(null); // file missing from the store
 
 			const { GET } = await import('@/app/api/document-upload/download/route');
 			const req = new Request(
@@ -695,7 +654,6 @@ describe('SEC-06 & SEC-10 — Document Upload, IDOR, and Authenticated Downloads
 				],
 			]);
 			mockQuery.mockResolvedValueOnce([[{ id: 8 }]]); // purchase order exists
-			mockExistsSync.mockReturnValue(true);
 
 			const { GET } = await import('@/app/api/document-upload/download/route');
 			const req = new Request(
@@ -733,7 +691,6 @@ describe('SEC-06 & SEC-10 — Document Upload, IDOR, and Authenticated Downloads
 				],
 			]);
 			mockQuery.mockResolvedValueOnce([[{ id: 8 }]]);
-			mockExistsSync.mockReturnValue(true);
 
 			const { GET } =
 				await import('@/app/api/document-upload/download/[id]/route');
