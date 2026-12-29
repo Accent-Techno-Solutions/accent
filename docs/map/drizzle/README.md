@@ -25,7 +25,7 @@ The runner reads `history/` first, then every native folder. The combined array 
 
 The config sets no migrations-table override, so Kit's default `__drizzle_migrations` name stands, and the Accent runner hardcodes the same name. It also sets no `strict` or `verbose` mode. The `schema` glob does not include `drizzle/`; migrations are inputs to the database, not a schema source.
 
-`npm run migrate:make -- --name descriptive_name` is Kit's custom-migration path. It creates a folder with an empty or template `migration.sql` and a chain-only `snapshot.json`. Write and review forward MariaDB SQL; commit the whole folder.
+`pnpm run migrate:make --name descriptive_name` is Kit's custom-migration path. It creates a folder with an empty or template `migration.sql` and a chain-only `snapshot.json`. Write and review forward MariaDB SQL; commit the whole folder.
 
 ## What the snapshots mean
 
@@ -45,7 +45,7 @@ Canonical rules live in [database and data invariants](../../standards/database.
 
 ## Ledger adoption
 
-On an existing database, `npm run migrate` does not replay history. It accepts:
+On an existing database, `pnpm run migrate` does not replay history. It accepts:
 
 1. an exact prefix of the canonical manifest;
 2. production's complete 68-row order, where positions 59–61 are manifest entries 60, 61, 59; or

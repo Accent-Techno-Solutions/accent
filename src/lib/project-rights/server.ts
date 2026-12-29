@@ -309,7 +309,7 @@ export async function resolveProjectAccess(
 /**
  * Same contract as `resolveProjectAccess`, named for handlers where the
  * intent is "this route requires project access". Both names are recognised
- * by the ESLint route-authorization rule run by `npm run lint`.
+ * by the ESLint route-authorization rule run by `pnpm run lint`.
  */
 export async function requireProjectAccess(
 	request: Request,

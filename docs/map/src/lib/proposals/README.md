@@ -10,7 +10,7 @@ A Proposal's quotation is a stored revision, not a live view. This folder define
 
 - [quotation.ts](../../../../../src/lib/proposals/quotation.ts) is the content contract. It exports `quotationSections`, `createQuotationContent`, `quotationContentSchema`, `validateQuotationRevision`, `getQuotationTotals`, and `formatQuotationRevision`.
 - [quotation-document.ts](../../../../../src/lib/proposals/quotation-document.ts) turns one stored `QuotationContent` into a standalone HTML page for print, PDF, and draft preview.
-- [quotation-pdf.ts](../../../../../src/lib/proposals/quotation-pdf.ts) launches Chromium and renders that HTML to a Letter PDF. It is server-only.
+- [quotation-pdf.ts](../../../../../src/lib/proposals/quotation-pdf.ts) renders that HTML to a Letter PDF through `renderPdf()` on Cloudflare Browser Run. It is server-only.
 - [NotoSans-OFL.txt](../../../../../src/lib/proposals/NotoSans-OFL.txt) is the SIL Open Font License 1.1 for the rupee-glyph subset embedded in the document styles.
 
 ## Content and validation rules
@@ -37,14 +37,14 @@ The schema accepts incomplete drafts on purpose. Validation, not parsing, decide
 - Table amount and percentage cells are formatted for display: bare digits gain `₹` or `%`, while already-qualified values stay as stored.
 - The print logo is restricted to the repository asset or a base64 PNG data URL. The CSS token interpolation cannot be closed by a hostile `logoSrc`.
 - The output has no scripts and no remote resources. The logo is the only image.
-- [quotation-pdf.ts](../../../../../src/lib/proposals/quotation-pdf.ts) uses the packaged headless shell on Vercel and Puppeteer's local browser elsewhere; Windows prefers an installed Chrome. It blocks non-local requests with [pdf-request-guard.ts](../../../../../src/lib/pdf-request-guard.ts) before loading the HTML.
+- [quotation-pdf.ts](../../../../../src/lib/proposals/quotation-pdf.ts) renders through [renderPdf()](../../../../../src/lib/render-pdf.ts) on Cloudflare Browser Run. It blocks non-local requests with [pdf-request-guard.ts](../../../../../src/lib/pdf-request-guard.ts) before loading the HTML.
 - The PDF waits for fonts and images, then prints with CSS page size. The document styles carry the Letter page frame, repeating table headers, and the rupee fallback font.
 
 ## Workarounds and traps
 
 - The CSS contains a generated print-logo token. `renderQuotationHtml` replaces it once; do not pre-escape it.
 - The embedded Noto Sans subset carries only U+20B9. Windows keeps Aptos/Arial. The licence comment points at the OFL file; keep both together.
-- Print chrome is painted with page-margin boxes because Chromium can wrap fixed elements. Do not replace it with fixed-position borders without checking pagination.
+- Print chrome is painted with page-margin boxes because headless rendering can wrap fixed elements. Do not replace it with fixed-position borders without checking pagination.
 - Section 17 generates a linked licensing row and a GST row when the data calls for them. The empty dash is suppressed when licensing supplies the only fee.
 - Section 11 moves `totalDuration` into a generated summary row instead of printing a duplicate text field.
 - `getQuotationTotals` returns formatted strings. Validation uses Decimal internals, so do not parse the display strings back to decide validity.

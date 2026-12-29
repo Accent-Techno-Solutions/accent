@@ -35,7 +35,8 @@ export default defineConfig({
 
 	ignorePatterns: [
 		'node_modules/**',
-		'.next/**',
+		'.cloudflare/**',
+		'.vinext/**',
 		'out/**',
 		'build/**',
 		'e2e/artifacts/**',
@@ -49,7 +50,7 @@ export default defineConfig({
 		'*.backup',
 		'*.orig',
 		'*.log',
-		'_package-lock.json',
+		'_pnpm-lock.yaml',
 		'_node_modules',
 	],
 

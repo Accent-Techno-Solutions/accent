@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import fs from 'fs';
+import { env } from 'cloudflare:workers';
 
 // Hoisted so the mock factory below can reference it (vitest requires
 // `mock*`-prefixed names inside vi.mock factories).
@@ -15,26 +15,26 @@ vi.mock('@/utils/api-permissions', () => ({
 	PERMISSIONS: { UPDATE: 'update' },
 }));
 
-// sharp chain: sharp(buf, opts).rotate().resize().png().toBuffer()
-const mockToBuffer = vi.fn();
-const mockPng = vi.fn(() => ({ toBuffer: mockToBuffer }));
-const mockResize = vi.fn(() => ({ png: mockPng }));
-const mockRotate = vi.fn(() => ({ resize: mockResize }));
-const mockSharp = vi.fn(() => ({ rotate: mockRotate, resize: mockResize }));
-vi.mock('sharp', () => ({ default: mockSharp }));
-
-// Capture writes without touching the real public/uploads directory
-const mockWriteFileSync = vi.fn();
-vi.spyOn(fs, 'writeFileSync').mockImplementation(mockWriteFileSync);
-vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-vi.spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
+const RASTERIZED = new TextEncoder().encode('re-encoded-png').buffer;
+const info = vi.fn();
+const put = vi.fn();
+Object.assign(env, {
+	IMAGES: {
+		info,
+		input: () => ({
+			transform: () => ({
+				output: async () => ({ response: () => new Response(RASTERIZED) }),
+			}),
+		}),
+	},
+	FILES: { put },
+});
 
 // Route handler must load after vi.mock registration (repo test convention —
 // module-loading boundary, not a runtime-selected specifier).
 const { POST } = await import('@/app/api/uploads/route');
 
 const EVIL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" onload="fetch('/api/users/reset-password',{method:'POST'})"><script>alert(1)</script></svg>`;
-const RASTERIZED = Buffer.from('rasterized-png-bytes');
 
 function createRequest(body: unknown) {
 	return {
@@ -45,10 +45,10 @@ function createRequest(body: unknown) {
 	};
 }
 
-describe('POST /api/uploads — SEC-02: uploads are rasterized, never persisted verbatim', () => {
+describe('POST /api/uploads — SEC-02: uploads are re-encoded, never persisted verbatim', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		mockToBuffer.mockResolvedValue(RASTERIZED);
+		info.mockResolvedValue({ format: 'image/jpeg', width: 800, height: 600 });
 	});
 
 	it('rejects callers without projects:update', async () => {
@@ -63,50 +63,29 @@ describe('POST /api/uploads — SEC-02: uploads are rasterized, never persisted 
 			})
 		);
 		expect(res.status).toBe(403);
-		expect(fs.writeFileSync).not.toHaveBeenCalled();
+		expect(put).not.toHaveBeenCalled();
 	});
 
-	it('rasterizes a script-bearing SVG to PNG — never writes the raw SVG', async () => {
+	it.each([
+		['a script-bearing SVG', { format: 'image/svg+xml' }],
+		[
+			'an image above the pixel cap',
+			{ format: 'image/png', width: 10_000, height: 4_001 },
+		],
+	])('rejects %s with 400 and stores nothing', async (_name, metadata) => {
+		info.mockResolvedValueOnce(metadata);
 		const res = await POST(
 			createRequest({
 				filename: 'evil.svg',
 				b64: Buffer.from(EVIL_SVG).toString('base64'),
 			})
 		);
-		expect(res.status).toBe(200);
-		const body = await res.json();
-		expect(body.success).toBe(true);
-
-		// Output is always .png; no .svg file is ever written
-		expect(body.data.fileUrl).toMatch(/\.png$/);
-		expect(body.data.filename).toMatch(/\.png$/);
-		expect(body.data.thumbUrl).toMatch(/-thumb\.png$/);
-
-		const writtenPaths = mockWriteFileSync.mock.calls.map((call) =>
-			String(call[0])
-		);
-		expect(writtenPaths.length).toBeGreaterThan(0);
-		expect(writtenPaths.every((p) => p.endsWith('.png'))).toBe(true);
-		expect(writtenPaths.some((p) => p.endsWith('.svg'))).toBe(false);
-
-		// The raw attacker payload never reaches disk — only the rasterized PNG
-		for (const call of mockWriteFileSync.mock.calls) {
-			expect(call[1]).toEqual(RASTERIZED);
-			expect(String(call[1])).not.toContain('<script');
-		}
-
-		// sharp decodes the raw bytes with the pixel cap (rejects raster bombs)
-		expect(mockSharp).toHaveBeenCalledWith(expect.any(Buffer), {
-			limitInputPixels: 40_000_000,
-		});
-		const inputBuf = mockSharp.mock.calls[0][0] as Buffer;
-		expect(inputBuf.toString('base64')).toBe(
-			Buffer.from(EVIL_SVG).toString('base64')
-		);
+		expect(res.status).toBe(400);
+		expect(put).not.toHaveBeenCalled();
 	});
 
 	it('rejects non-raster payloads with 400 and writes nothing', async () => {
-		mockToBuffer.mockRejectedValueOnce(new Error('unsupported image format'));
+		info.mockRejectedValueOnce(new Error('unsupported image format'));
 		const res = await POST(
 			createRequest({
 				filename: 'page.html',
@@ -116,7 +95,7 @@ describe('POST /api/uploads — SEC-02: uploads are rasterized, never persisted 
 		expect(res.status).toBe(400);
 		const body = await res.json();
 		expect(body.success).toBe(false);
-		expect(fs.writeFileSync).not.toHaveBeenCalled();
+		expect(put).not.toHaveBeenCalled();
 	});
 
 	it('writes main PNG and thumbnail for a raster upload', async () => {
@@ -130,6 +109,10 @@ describe('POST /api/uploads — SEC-02: uploads are rasterized, never persisted 
 		const body = await res.json();
 		expect(body.data.fileUrl).toMatch(/^\/uploads\/\d+_photo\.png$/);
 		expect(body.data.thumbUrl).toMatch(/^\/uploads\/\d+_photo-thumb\.png$/);
-		expect(mockWriteFileSync).toHaveBeenCalledTimes(2);
+		// Only re-encoded bytes are stored, under the names the URLs point to.
+		expect(put.mock.calls).toEqual([
+			[body.data.fileUrl.slice(1), RASTERIZED],
+			[body.data.thumbUrl.slice(1), RASTERIZED],
+		]);
 	});
 });

@@ -72,10 +72,10 @@ The `admin` resource is broad: it admits the payment-entry and payment-issue reg
 
 ## Receipt PDF
 
-- `POST /payment-entries/get-receipt-pdf` accepts the receipt data as JSON, builds HTML through `buildReceiptHTML`, and renders it with Puppeteer.
+- `POST /payment-entries/get-receipt-pdf` accepts the receipt data as JSON, builds HTML through `buildReceiptHTML`, and renders it through `renderPdf()`.
 - It reads no database. Any authorized `admin:read` caller can render any payload they post.
-- On Vercel it uses `@sparticuz/chromium`; locally it prefers a Windows Chrome path when present, else Puppeteer's bundled Chromium.
-- `blockNonLocalRequests` limits external fetches; `maxDuration = 60` covers the cold inflate.
+- `renderPdf()` launches Cloudflare Browser Run through `@cloudflare/puppeteer` with the `BROWSER` binding.
+- `blockNonLocalRequests` limits external fetches; the browser closes in `finally`.
 
 ## Workarounds and traps
 

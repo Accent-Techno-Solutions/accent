@@ -26,7 +26,7 @@ const PUBLIC_PATHS: Record<string, true> = {
 	'/api/attendance/webhook': true,
 	// Uptime probe; answers { status: 'ok' } and carries no data.
 	'/api/health': true,
-	// Vercel Cron cannot carry a session cookie; the real auth boundary is
+	// A Cron Trigger cannot carry a session cookie; the real auth boundary is
 	// the constant-time Bearer CRON_SECRET check inside the handler.
 	'/api/cron/ticket-emails': true,
 	'/favicon.ico': true,
@@ -112,10 +112,9 @@ const DB_BACKED_CATEGORIES: Record<RateLimitCategory, boolean> = {
 };
 
 // ADR-0013: identity comes only from the header the platform sets and
-// overwrites — Vercel strips client-supplied values from this one. The
-// client-controlled `x-forwarded-for` first hop is never trusted. A future
-// non-Vercel deployment points this constant at its own trusted header.
-const TRUSTED_IP_HEADER = 'x-vercel-forwarded-for';
+// overwrites — Cloudflare replaces client-supplied values of this one. The
+// client-controlled `x-forwarded-for` first hop is never trusted.
+const TRUSTED_IP_HEADER = 'cf-connecting-ip';
 const UNKNOWN_IP = 'unknown';
 
 function getClientIP(req: NextRequest): string {

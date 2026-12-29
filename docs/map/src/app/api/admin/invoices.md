@@ -12,7 +12,7 @@ Invoices are sales documents, not supplier cost. The supplier register lives und
 | [[id]/route.js](../../../../../../src/app/api/admin/invoices/[id]/route.js)               | Single invoice, update, and soft delete.                                                                |
 | [next-number/route.js](../../../../../../src/app/api/admin/invoices/next-number/route.js) | Preview `ATS/I/MON-YY/NNN` for the current month.                                                       |
 | [po-balance/route.js](../../../../../../src/app/api/admin/invoices/po-balance/route.js)   | Remaining value of a canonical client order by `order_uid`.                                             |
-| [download/route.js](../../../../../../src/app/api/admin/invoices/download/route.js)       | Puppeteer-rendered A4 tax-invoice PDF.                                                                  |
+| [download/route.js](../../../../../../src/app/api/admin/invoices/download/route.js)       | Browser Run-rendered A4 tax-invoice PDF.                                                                |
 | [invoice-list/route.ts](../../../../../../src/app/api/admin/invoice-list/route.ts)        | Searchable-select rows; maximum 200.                                                                    |
 
 ## Authorization
@@ -37,7 +37,7 @@ Invoices are sales documents, not supplier cost. The supplier register lives und
 
 ## Download document
 
-- `download` uses `puppeteer` with `@sparticuz/chromium` on Vercel and local browser args elsewhere. `maxDuration = 60` covers the cold Chromium inflate.
+- `download` renders HTML through [`renderPdf()`](../../../../../../src/lib/render-pdf.ts) on Cloudflare Browser Run.
 - `blockNonLocalRequests(page)` prevents the document from fetching arbitrary URLs.
 - The template computes CGST/SGST/IGST from `gross_amount` and the stored rates, not from `tax_amount`. `mapInvoiceForTemplate` fills missing rate or fallback fields.
 - The legacy PO balance is re-read by `po_id` for the printed document. A canonical `order_uid` is not re-read here, so a canonical-only invoice prints the stored `balance_po_value`.

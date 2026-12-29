@@ -1,10 +1,7 @@
 import { NextResponse } from 'next/server';
-import puppeteer from 'puppeteer';
-import chromium from '@sparticuz/chromium';
 import { dbConnect } from '@/utils/database';
 import { escapeHtml } from '@/lib/escape-html';
-import { blockNonLocalRequests } from '@/lib/pdf-request-guard';
-import { localPdfBrowserArgs } from '@/lib/pdf-browser-args';
+import { renderPdf } from '@/lib/render-pdf';
 import {
 	ensurePermission,
 	RESOURCES,
@@ -13,8 +10,6 @@ import {
 import { formatCurrency } from '@/lib/format';
 
 export const runtime = 'nodejs';
-// Cold invocations must inflate ~50 MB of Chromium first — beyond Vercel's 10–15 s default.
-export const maxDuration = 60;
 
 function generateInvoiceHTML(data) {
 	const formatDate = (dateStr) => {
@@ -521,75 +516,22 @@ export async function GET(request) {
 			width: 1240,
 		};
 
-		const isVercel = process.env.VERCEL === '1';
-		if (isVercel) {
-			// WebGL never helps a 2D print render; disabling graphics the
-			// documented way keeps the swiftshader/angle acceleration flags
-			// out of the arg list. Must happen before chromium.args is read.
-			chromium.setGraphicsMode = false;
-			// Launch exactly as the README prescribes for serverless: pass
-			// chromium.args through puppeteer.defaultArgs with headless:
-			// 'shell'. The bundled headless_shell binary does not support the
-			// "new" headless mode (README FAQ), which is what puppeteer 25
-			// would pass for headless: true. --no-sandbox ships with the
-			// package list and --disable-dev-shm-usage with puppeteer's own
-			// defaults; both are re-ensured here (mirroring
-			// src/lib/pdf-browser-args.ts) so a small container /dev/shm can
-			// never break the launch.
-			const vercelArgs = [...chromium.args];
-			for (const required of ['--disable-dev-shm-usage', '--no-sandbox']) {
-				if (!vercelArgs.includes(required)) vercelArgs.push(required);
-			}
-			try {
-				browser = await puppeteer.launch({
-					args: await puppeteer.defaultArgs({
-						args: vercelArgs,
-						headless: 'shell',
-					}),
-					defaultViewport: viewport,
-					executablePath: await chromium.executablePath(),
-					headless: 'shell',
-				});
-			} catch (error) {
-				// Separate an inflate/launch failure from the render pipeline
-				// so deployments can tell "Chromium never started" (cold-start
-				// budget, missing br files) from "PDF generation failed".
-				// The stack trace is logged, never sent back to the client.
-				// browser is unassigned here, and the outer `finally`
-				// (below) still closes the browser when there is one and
-				// ends the DB connection either way.
-				console.error('Error launching PDF browser on Vercel:', error);
-				return NextResponse.json(
-					{ success: false, message: 'Failed to launch the PDF browser' },
-					{ status: 500 }
-				);
-			}
-		} else {
-			browser = await puppeteer.launch({
-				args: localPdfBrowserArgs(),
-				headless: true,
-				defaultViewport: viewport,
-			});
-		}
-
-		const page = await browser.newPage();
-		await page.emulateMediaType('print');
-		await blockNonLocalRequests(page);
-		await page.setContent(html, { waitUntil: 'networkidle0' });
-
-		const pdf = await page.pdf({
-			width: '794px', // A4 width in CSS pixels
-			height: '1123px', // A4 height in CSS pixels
-			printBackground: true,
-			margin: {
-				top: '4.52cm', // 👈 Letterhead offset
-				bottom: '2cm', // 👈 Your new bottom margin
-				left: '1.2cm', // standard safe margin
-				right: '1.2cm', // standard safe margin
+		const pdf = await renderPdf(html, {
+			viewport,
+			pdf: {
+				width: '794px', // A4 width in CSS pixels
+				height: '1123px', // A4 height in CSS pixels
+				printBackground: true,
+				margin: {
+					top: '4.52cm', // 👈 Letterhead offset
+					bottom: '2cm', // 👈 Your new bottom margin
+					left: '1.2cm', // standard safe margin
+					right: '1.2cm', // standard safe margin
+				},
 			},
 		});
 
-		return new Response(Buffer.from(pdf), {
+		return new Response(pdf, {
 			status: 200,
 			headers: {
 				'Content-Type': 'application/pdf',
@@ -607,13 +549,6 @@ export async function GET(request) {
 			{ status: 500 }
 		);
 	} finally {
-		if (browser) {
-			try {
-				await browser.close();
-			} catch (closeError) {
-				console.error('Error closing browser:', closeError);
-			}
-		}
 		if (connection) await connection.end();
 	}
 }

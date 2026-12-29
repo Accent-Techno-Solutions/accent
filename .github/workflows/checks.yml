@@ -62,13 +62,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Oxlint
-        run: npm run lint
+        run: pnpm run lint
 
   unit-tests:
     needs: changes
@@ -77,13 +79,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Vitest unit tests with JUnit report
-        run: npm run test:unit -- --reporter=default --reporter=junit --outputFile.junit=artifacts/unit-tests/junit.xml
+        run: pnpm run test:unit --reporter=default --reporter=junit --outputFile.junit=artifacts/unit-tests/junit.xml
       - name: Upload Vitest JUnit report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -101,21 +105,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-          cache: npm
-      # Next.js persists build output in .next/cache. Reuse it across runs;
-      # a source change still gets a fresh key but restores the prior cache.
-      - uses: actions/cache@v4
-        with:
-          path: ${{ github.workspace }}/.next/cache
-          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.ts', '**/*.tsx') }}
-          restore-keys: |
-            ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-
-      - run: npm ci
-      - name: Next.js production build
-        run: npm run build:prod
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: Workers production build
+        run: pnpm run build
 
   e2e:
     name: e2e (${{ matrix.shard }}/${{ strategy.job-total }})
@@ -146,11 +146,13 @@ jobs:
           --health-retries=10
     steps:
       - uses: actions/checkout@v4
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
         id: dependencies
       - name: 'Leads authenticated HTTP integration (issue #368)'
         id: leads
@@ -167,13 +169,13 @@ jobs:
           INTEGRATION_DB_PASSWORD: integration-root-pass
           LEADS_INTEGRATION_PORT: 31369
           LEADS_CI_APP_LOG: ${{ runner.temp }}/accent-leads-next.log
-        run: npm run test:integration
+        run: pnpm run test:integration
       - name: Install Chromium with system dependencies
         id: chromium
         # success() is true here when checkout, install, and Leads did not abort
         # the job; a tolerated Leads failure still lets the browser suite run.
         if: success()
-        run: npx playwright install --with-deps --only-shell chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: 'Playwright group shard (issue #426)'
         id: playwright
         # Runs only after the shared setup and Chromium install succeeded, even
@@ -188,7 +190,7 @@ jobs:
           E2E_ISSUE: '426'
           E2E_GROUP_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           E2E_SUMMARY_FILE: ${{ runner.temp }}/accent-playwright-summary.md
-        run: npm run test:e2e
+        run: pnpm run test:e2e
       - name: Stage sanitized app diagnostics beside retained traces
         # `retain-on-failure` keeps a trace when the retry passes. Move that
         # group's sanitized next.log into its trace tree only when a trace

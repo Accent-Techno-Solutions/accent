@@ -42,9 +42,9 @@ The table has no `isDelete` column. Deletion is a hard row delete.
 
 `uploads` requires `projects:update` and accepts JSON `{ filename, b64 }`. It rejects a declared `Content-Length` above the request ceiling and estimates decoded base64 size before allocating the buffer.
 
-Every accepted payload is decoded by `sharp` with a 40-megapixel input cap, rotated by EXIF, resized to fit 1200×1200, and re-encoded as PNG. A 256×256 thumbnail is also written. The raw uploaded bytes are never stored. An SVG is rendered by librsvg and written only as PNG, so scripts are not persisted.
+Accepted raster images pass a 40-megapixel input cap, then the `IMAGES` binding re-encodes them to PNG fitting 1200×1200 with a 256×256 thumbnail. Both PNGs go into the `FILES` KV binding under `uploads/*`. The raw uploaded bytes are never stored. SVG is rejected with 400 because `IMAGES` does not rasterize it.
 
-Output names are `timestamp_sanitized-basename.png` and `timestamp_sanitized-basename-thumb.png` under `public/uploads/`. The route returns public `/uploads/...` URLs and does not create an `entity_documents` row.
+Output names are `timestamp_sanitized-basename.png` and `timestamp_sanitized-basename-thumb.png` in `FILES`. [`/uploads/[file]`](../../../../../../src/app/uploads/%5Bfile%5D/route.ts) serves them as `image/png`. The upload route returns public `/uploads/...` URLs and does not create an `entity_documents` row.
 
 ## Boundaries and traps
 

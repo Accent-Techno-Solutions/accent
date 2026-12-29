@@ -2,7 +2,7 @@
 
 **Scope:** the tracked Leads authenticated-HTTP harness: `cli.ts`, `client.ts`, `runner.ts`, and `support.ts`. Scenario files are indexed under [scenarios](scenarios/README.md).
 
-The harness runs the real Next server against a freshly created disposable MariaDB database. It logs in over HTTP and verifies persistence with an independent reader.
+The harness runs `vite dev --strictPort` against a freshly created disposable MariaDB database. It logs in over HTTP and verifies persistence with an independent reader.
 
 ## Files
 
@@ -26,22 +26,22 @@ The harness runs the real Next server against a freshly created disposable Maria
 
 ## Run flow
 
-| Step                   | Behaviour                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------- |
-| Create database        | `CREATE DATABASE` with utf8mb4; an existing name aborts.                                    |
-| Pre-369 history        | Applies history `before` the Lead cutover.                                                  |
-| Pre-migration fixtures | Seeds 11 login users, a duplicate-name pair, legacy Leads, and a legacy scheduled Lead.     |
-| Lead cutover           | Applies history through `20261019120000_lead_owner_stable_reference.ts`.                    |
-| Legacy Proposals       | Seeds duplicate and single Proposal links.                                                  |
-| Review cutover         | Applies through `20261019130000_lead_legacy_review.ts`.                                     |
-| Activity log           | Applies through `20261020120000_lead_activities.ts`.                                        |
-| Transferred-work seed  | Inserts a Proposal follow-up and a Lead activity that points at it.                         |
-| Remaining migrations   | Applies every pending native migration.                                                     |
-| Feature fixtures       | Seeds lifecycle, conversion, soft-delete, and proposal-progress data.                       |
-| Ledger check           | Requires the ledger and zero pending migrations.                                            |
-| App                    | Starts `next dev` on `LEADS_INTEGRATION_PORT` (default 31369); adds `--webpack` on Windows. |
-| Login                  | Logs each fixture user in through `POST /api/login` from its own `127.0.0.x` address.       |
-| Scenarios              | Runs the selected list in source order.                                                     |
+| Step                   | Behaviour                                                                               |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| Create database        | `CREATE DATABASE` with utf8mb4; an existing name aborts.                                |
+| Pre-369 history        | Applies history `before` the Lead cutover.                                              |
+| Pre-migration fixtures | Seeds 11 login users, a duplicate-name pair, legacy Leads, and a legacy scheduled Lead. |
+| Lead cutover           | Applies history through `20261019120000_lead_owner_stable_reference.ts`.                |
+| Legacy Proposals       | Seeds duplicate and single Proposal links.                                              |
+| Review cutover         | Applies through `20261019130000_lead_legacy_review.ts`.                                 |
+| Activity log           | Applies through `20261020120000_lead_activities.ts`.                                    |
+| Transferred-work seed  | Inserts a Proposal follow-up and a Lead activity that points at it.                     |
+| Remaining migrations   | Applies every pending native migration.                                                 |
+| Feature fixtures       | Seeds lifecycle, conversion, soft-delete, and proposal-progress data.                   |
+| Ledger check           | Requires the ledger and zero pending migrations.                                        |
+| App                    | Starts `vite dev --strictPort` on `LEADS_INTEGRATION_PORT` (default 31369).             |
+| Login                  | Logs each fixture user in through `POST /api/login` from its own `127.0.0.x` address.   |
+| Scenarios              | Runs the selected list in source order.                                                 |
 
 The fixture password is `Lit369-pass!`. Eleven real logins would otherwise share one rate-limit bucket.
 
@@ -59,7 +59,7 @@ Every scenario asserts both the HTTP result and the persisted row. The reader is
 
 The runner currently dispatches 93 scenario names. The operator guide describes 85; treat `runner.ts` as current and flag the prose gap rather than copying the stale count.
 
-On success and failure it stops the app, closes the reader, and drops the database. A failed drop is a run failure. On Windows it kills the dev-server process tree with `taskkill /T /F` so the port and `.next/dev` lock are released.
+On success and failure it stops the app, closes the reader, and drops the database. A failed drop is a run failure. On Windows it kills the dev-server process tree with `taskkill /T /F` so the port is released.
 
 `--keep` or `LEADS_INTEGRATION_KEEP=1` retains the server and database only after a full pass. It prints two logins and waits forever. Drop the database manually afterwards.
 
@@ -68,7 +68,6 @@ On success and failure it stops the app, closes the reader, and drops the databa
 - Migration cutovers are named IDs, never pattern discovery. A changed historical filename breaks the staged run.
 - The conversion rollback trigger exists only in the disposable database. Production code has no failure switch.
 - Scenarios share real per-session rate limits of 120 requests per minute, so they spread writes and reads across fixture users.
-- The Windows Webpack flag works around intermittent HTML 404s for API routes under Turbopack.
 - The harness mutates its own disposable database. Cleanup drops it on success and failure; a failed drop is itself a run failure. `--keep` retains it only after a full pass.
 
 ## Related context

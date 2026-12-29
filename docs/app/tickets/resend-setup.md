@@ -2,13 +2,13 @@
 
 > Operator guide — last verified 2026-11-04 against
 > `src/lib/tickets/email-outbox.ts`, `src/app/api/cron/ticket-emails/route.ts`,
-> `vercel.json`, `.env.example`, and migration
+> `cloudflare.config.ts`, `worker/index.ts`, `.env.example`, and migration
 > `drizzle/history/20261104100000_ticket_department_email_routing.ts`.
 > Behaviour reference: [Ticket system](../../explanations/TICKET_SYSTEM.md).
 >
 > **No production action has been taken for you.** This repository change did
 > not run a production migration, deploy, create a Resend domain or API key,
-> verify DNS, configure Vercel environment variables, or activate the cron.
+> verify DNS, set Worker secrets, or activate the cron.
 > Those steps are manual and belong to the operator below.
 >
 > The DNS answers and local CLI details in §1 were inspected read-only on this
@@ -35,8 +35,8 @@ ticket. A provider failure never rolls back a saved ticket.
 
 ## Prerequisites
 
-- The team's Vercel plan supports a per-minute cron (Vercel Pro; the repository
-  cron uses `* * * * *`).
+- The Worker's scheduled trigger calls the cron route every minute. The
+  schedule in `cloudflare.config.ts` is `* * * * *`.
 - Access to the Resend team that will verify `accent.net.in`, or authority to
   create that team.
 - Edit access to the `accent.net.in` zone at its DNS host (Cloudflare, per
@@ -116,7 +116,7 @@ resend --version
 
 Do not reinstall unless the file is missing; the official options are
 `irm https://resend.com/install.ps1 | iex` (Windows) or
-`npm install -g resend-cli`
+`pnpm install -g resend-cli`
 ([CLI installation](https://resend.com/docs/cli.md#installation)). The
 `resend` package in this repository is the Node SDK, not the CLI.
 
@@ -266,19 +266,19 @@ hours. `resend domains verify <id>` is safe to re-run if it stays pending.
 
 ### 1.8 Create a separate sending-only key for the app
 
-CLI login is **not** application configuration. The Next.js server reads
+CLI login is **not** application configuration. The Worker reads
 `RESEND_API_KEY` from its environment at runtime; it never uses the CLI
 profile or the saved credential. The app's server-side variables are
 `RESEND_API_KEY`, the optional `RESEND_FROM_EMAIL`, `TICKET_APP_ORIGIN`, and
 `CRON_SECRET` (§2); none of them come from the CLI. Create a second key with
-**Sending access**, optionally restricted to the verified domain id, and use
-only that key in Vercel:
+**Sending access**, optionally restricted to the verified domain id, and set
+it as the `RESEND_API_KEY` Worker secret:
 
 ```powershell
 resend api-keys create --name "ticket-email-prod" --permission sending_access --domain-id <domain-id>
 ```
 
-The token is shown once. Put it directly into the Vercel variable from §2; do
+The token is shown once. Set it as the Worker secret from §2; do
 not save it in a file, and do not reuse the full-access management key. You can
 also create this key in the dashboard with the same name, **Sending access**,
 and domain restriction; the CLI command needs the management credential from
@@ -332,10 +332,11 @@ steps and which records are pasted.
 
 ## 2. Set server-only environment variables
 
-Set these in Vercel → Project → Settings → Environment Variables for
-**Production** (and separately for any preview/staging deployment that should
-send). Mark the API key and cron secret as sensitive. They are read only by
-server code; never rename them with a `NEXT_PUBLIC_` prefix.
+Set these as Worker secrets for **Production** (and separately for any preview
+Worker that should send). Use
+`pnpm exec cf workers secrets update <NAME> --worker accent --type secret_text`.
+They are read only by server code; never rename them with a `NEXT_PUBLIC_`
+prefix. See [Deploy](../../../README.md#deploy) for the full flow.
 
 | Variable            | Required | Value                                                                                                                                             |
 | ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -350,9 +351,8 @@ Generate a cron secret locally without sending it anywhere:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Paste the result into the Vercel variable field, then discard it. Redeploy after
-changing environment variables; Vercel does not apply them to an existing
-deployment.
+Set it as the `CRON_SECRET` Worker secret, then discard it. The worker turns
+off delivery when `CRON_SECRET` is unset.
 
 Notes:
 
@@ -387,11 +387,11 @@ audit.
 Check state, then run the reviewed migration:
 
 ```bash
-npm run migrate:status          # current NODE_ENV target (development by default)
-npm run migrate
+pnpm run migrate:status          # current NODE_ENV target (development by default)
+pnpm run migrate
 
-npm run migrate:prod:status     # explicit production target (NODE_ENV=production)
-npm run migrate:prod
+pnpm run migrate:prod:status     # explicit production target (NODE_ENV=production)
+pnpm run migrate:prod
 ```
 
 Run the production pair only with production credentials and a current backup.
@@ -447,18 +447,11 @@ does not grant handler access.
 
 ## 6. Activate and verify the cron
 
-`vercel.json` already declares:
-
-```json
-{
-	"crons": [{ "path": "/api/cron/ticket-emails", "schedule": "* * * * *" }]
-}
-```
-
-After deploying with `CRON_SECRET` set, Vercel Cron calls
-`GET /api/cron/ticket-emails` every minute with
-`Authorization: Bearer <CRON_SECRET>`. The route runs one bounded batch of 20
-jobs with `maxDuration = 60`; the next minute continues the queue. Keep the
+`cloudflare.config.ts` declares the `* * * * *` scheduled trigger. The
+`worker/index.ts` scheduled handler calls `GET /api/cron/ticket-emails` every
+minute with `Authorization: Bearer <CRON_SECRET>` from `process.env.CRON_SECRET`.
+Without `CRON_SECRET`, delivery is off. The route runs one bounded batch of 20
+jobs (`CRON_BATCH_LIMIT`); the next minute continues the queue. Keep the
 path and schedule exact. Do not add a session-based call path or weaken the
 general auth/rate-limit rules.
 

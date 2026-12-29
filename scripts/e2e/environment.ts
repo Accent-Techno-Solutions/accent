@@ -28,10 +28,8 @@ import {
 	type E2ERuntime,
 } from './contracts.ts';
 import {
-	assertNoUnownedNextProcess,
 	assertSupportedDatabase,
 	chooseAppPort,
-	removeOwnedDevLock,
 	resolveE2ETarget,
 } from './safety.ts';
 
@@ -221,7 +219,7 @@ async function waitForHealth(
 		if (server.exitCode !== null || server.signalCode !== null) {
 			fail(
 				`server process exited (code ${String(server.exitCode)}) before becoming healthy. ` +
-					`Check for a stale .next/dev/lock or an unowned process on the chosen port.`
+					`Check for an unowned process on the chosen port.`
 			);
 		}
 		try {
@@ -245,18 +243,15 @@ async function waitForHealth(
 	fail(`server at ${baseUrl} never became healthy: ${lastError}`);
 }
 
-function appChildEnv(target: ResolvedSafety, port: number): NodeJS.ProcessEnv {
+function appChildEnv(target: ResolvedSafety): NodeJS.ProcessEnv {
 	const env: NodeJS.ProcessEnv = { ...process.env };
 	// Inherited URLs and CA paths must not redirect the pool regardless of the
-	// pinned branch variables. `next dev` loads .env without overriding these.
+	// pinned branch variables. `vite dev` loads .env without overriding these.
 	delete env.DATABASE_URL;
 	delete env.DB_SSL_CA_PATH;
 	return {
 		...env,
 		...target.serverEnv,
-		PORT: String(port),
-		HOSTNAME: '127.0.0.1',
-		NEXT_TELEMETRY_DISABLED: '1',
 	};
 }
 
@@ -266,22 +261,29 @@ function startAppServer(
 	port: number,
 	appLogFile: string | undefined
 ): ChildProcess {
-	const nextBin = path.join(
+	const viteBin = path.join(
 		projectRoot,
 		'node_modules',
-		'next',
-		'dist',
+		'vite',
 		'bin',
-		'next'
+		'vite.js'
 	);
-	if (!existsSync(nextBin)) {
-		fail(`Next CLI not found at ${nextBin}; run npm ci first.`);
+	if (!existsSync(viteBin)) {
+		fail(`Vite CLI not found at ${viteBin}; run pnpm install first.`);
 	}
 	const child = spawnWithAppLog(
 		process.execPath,
-		[nextBin, 'dev', '--port', String(port), '--hostname', '127.0.0.1'],
+		[
+			viteBin,
+			'dev',
+			'--port',
+			String(port),
+			'--strictPort',
+			'--host',
+			'127.0.0.1',
+		],
 		{
-			env: appChildEnv(target, port),
+			env: appChildEnv(target),
 			cwd: projectRoot,
 		},
 		appLogFile
@@ -306,7 +308,7 @@ async function stopTaskkillTree(pid: number): Promise<void> {
 async function stopAppServer(server: ChildProcess | null): Promise<void> {
 	if (!server || server.exitCode !== null || server.signalCode !== null) return;
 	// On Windows the dev server owns a child tree. Kill the whole tree first;
-	// SIGTERM to the parent alone orphans children that keep the port and lock.
+	// SIGTERM to the parent alone orphans children that keep the port.
 	if (process.platform === 'win32' && server.pid !== undefined) {
 		await stopTaskkillTree(server.pid);
 		if (server.exitCode !== null || server.signalCode !== null) return;
@@ -409,7 +411,7 @@ export interface E2EHarness {
 
 /**
  * Create the disposable database, migrate it with an explicit port, run the
- * following ticket's fixture hook, then start and verify an owned Next server.
+ * following ticket's fixture hook, then start and verify an owned app server.
  * Any setup failure cleans up every resource created so far.
  */
 export async function startE2EHarness(
@@ -427,7 +429,6 @@ export async function startE2EHarness(
 	let target: ResolvedSafety | null = null;
 	let reader: Connection | null = null;
 	let server: ChildProcess | null = null;
-	let serverPid: number | undefined;
 	let port = 0;
 	let databaseCreated = false;
 	let loadedHooks: LoadedHooks | null = null;
@@ -473,15 +474,7 @@ export async function startE2EHarness(
 		} catch (error) {
 			errors.push(`stopping the app server: ${errorMessage(error)}`);
 		}
-		if (serverPid !== undefined) {
-			try {
-				removeOwnedDevLock(projectRoot, serverPid, port);
-			} catch (error) {
-				errors.push(`removing the owned dev lock: ${errorMessage(error)}`);
-			}
-		}
 		server = null;
-		serverPid = undefined;
 		if (reader !== null) {
 			try {
 				await reader.end();
@@ -505,7 +498,6 @@ export async function startE2EHarness(
 
 		target = resolveE2ETarget(env, runId);
 		await assertSupportedDatabase(target);
-		assertNoUnownedNextProcess(projectRoot);
 		port = await chooseAppPort(options.port ?? env.E2E_PORT);
 		log(
 			`disposable target ${target.host}:${String(target.port)}/${target.name}; app port ${port}`
@@ -527,7 +519,6 @@ export async function startE2EHarness(
 		}
 
 		server = startAppServer(target, projectRoot, port, options.appLogFile);
-		serverPid = server.pid;
 		log(`waiting for the owned app at http://127.0.0.1:${port}`);
 		await waitForHealth(`http://127.0.0.1:${port}`, server, HEALTH_TIMEOUT_MS);
 		await verifyApplicationDatabase(`http://127.0.0.1:${port}`, reader, runTag);
@@ -544,7 +535,7 @@ export async function startE2EHarness(
 
 	const runtime = hookContext().runtime;
 	const playwrightEnv: NodeJS.ProcessEnv = {
-		...appChildEnv(target, port),
+		...appChildEnv(target),
 		E2E_BASE_URL: runtime.baseUrl,
 		E2E_RUN_TAG: runtime.runTag,
 		E2E_ISSUE: String(runtime.issue),

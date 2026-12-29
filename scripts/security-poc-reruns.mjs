@@ -9,7 +9,7 @@
  * exits 0 without writing an artifact.
  *
  * Usage:
- *   npm run build:prod            # once, if .next is missing/stale
+ *   pnpm run build            # once, if .next is missing/stale
  *   node scripts/security-poc-reruns.mjs
  *
  * Environment: the same `.env` as the app. The server runs on POC_PORT (3122)
@@ -71,12 +71,12 @@ async function waitForHealth(timeoutMs = 60_000) {
 
 const missing = [];
 if (!existsSync(FINDINGS)) missing.push('piolium/findings');
-if (!existsSync(path.join(ROOT, '.next', 'BUILD_ID')))
-	missing.push('.next build');
+if (!existsSync(path.join(ROOT, '.cloudflare', 'output', 'v1', 'config.json')))
+	missing.push('production build');
 if (missing.length > 0) {
 	console.log(
 		`[poc-reruns] skipped: ${missing.join(', ')} missing. ` +
-			'The audit bundle is not committed; run `npm run build:prod` first, then ' +
+			'The audit bundle is not committed; run `pnpm run build` first, then ' +
 			're-run this script where `piolium/` exists.'
 	);
 	process.exit(0);
@@ -111,10 +111,11 @@ const serverEnv = {
 const server = spawn(
 	process.execPath,
 	[
-		path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next'),
-		'start',
-		'-p',
+		path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'),
+		'preview',
+		'--port',
 		String(PORT),
+		'--strictPort',
 	],
 	{
 		cwd: ROOT,

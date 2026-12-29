@@ -10,7 +10,7 @@
 - [support/salary-contention/](support/salary-contention/README.md) — browser-free salary transaction harness.
 - [support/salary-contention/scenarios/](support/salary-contention/scenarios/README.md) — the six contention scenarios.
 
-`npm run test:e2e` is the owned runtime. Every spec must be registered once in [groups.ts](../../../scripts/e2e/groups.ts); each group gets a fresh database and app server. See [Runtime](../../../e2e/README.md#runtime) for login budgets, sharding and artifacts.
+`pnpm run test:e2e` is the owned runtime. Every spec must be registered once in [groups.ts](../../../scripts/e2e/groups.ts); each group gets a fresh database and app server. See [Runtime](../../../e2e/README.md#runtime) for login budgets, sharding and artifacts.
 
 ## Wiring
 

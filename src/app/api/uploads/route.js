@@ -1,6 +1,5 @@
-import fs from 'fs';
-import path from 'path';
-import sharp from 'sharp';
+import path from 'node:path';
+import { env } from 'cloudflare:workers';
 import {
 	MAX_FILE_SIZE,
 	MAX_REQUEST_BYTES,
@@ -12,10 +11,16 @@ import {
 	PERMISSIONS,
 } from '@/utils/api-permissions';
 
-// SEC-02: cap sharp decode to ~40 megapixels. Covers large camera photos
-// (e.g. 48MP HEIC) while rejecting SVG raster bombs / decompression bombs
-// whose decode would exhaust memory.
+// SEC-02: refuse images above ~40 megapixels before they are decoded.
 const MAX_DECODED_PIXELS = 40_000_000;
+
+/** Re-encode an image as a PNG that fits inside a square of `size` pixels. */
+async function toPng(bytes, size) {
+	const result = await env.IMAGES.input(new Blob([bytes]).stream())
+		.transform({ width: size, height: size, fit: 'scale-down' })
+		.output({ format: 'image/png' });
+	return result.response().arrayBuffer();
+}
 
 export async function POST(request) {
 	// RBAC check - require at least projects:update for uploading files
@@ -50,10 +55,6 @@ export async function POST(request) {
 
 		// sanitize filename (allow only alphanum, dot, underscore, hyphen)
 		const safeName = path.basename(filename).replace(/[^a-zA-Z0-9._-]/g, '_');
-		const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-		if (!fs.existsSync(uploadsDir))
-			fs.mkdirSync(uploadsDir, { recursive: true });
-
 		const timestamp = Date.now();
 
 		// decode base64 (strip data: prefix if present)
@@ -70,24 +71,18 @@ export async function POST(request) {
 
 		const buf = Buffer.from(cleaned, 'base64');
 
-		// SEC-02: never persist raw upload bytes. Every upload is rasterized to
-		// a fresh PNG via sharp — SVG input is rendered by librsvg, which does
-		// not execute scripts or fetch external resources, so no scriptable
-		// content (SVG, HTML, JS, polyglots) is ever written under public/uploads/.
-		// Anything that is not a decodable raster image is rejected (400).
-		// limitInputPixels caps decode memory and rejects SVG raster bombs.
-		let pngBuffer;
+		// SEC-02: never persist raw upload bytes. Cloudflare Images re-encodes
+		// every upload to a fresh PNG, so no scriptable content (SVG, HTML, JS,
+		// polyglots) is ever stored. Images passes SVG through without
+		// rasterizing it and reports no dimensions for it, so SVG is rejected
+		// with everything else that is not a decodable raster image.
+		let png;
 		try {
-			pngBuffer = await sharp(buf, { limitInputPixels: MAX_DECODED_PIXELS })
-				.rotate() // auto-orient from EXIF
-				.resize({
-					width: 1200,
-					height: 1200,
-					fit: 'inside',
-					withoutEnlargement: true,
-				})
-				.png({ compressionLevel: 9, adaptiveFiltering: true })
-				.toBuffer();
+			const { width, height } = await env.IMAGES.info(new Blob([buf]).stream());
+			if (!(width * height <= MAX_DECODED_PIXELS)) {
+				throw new Error('not a raster image, or too large');
+			}
+			png = await toPng(buf, 1200);
 		} catch {
 			return Response.json(
 				{
@@ -101,28 +96,14 @@ export async function POST(request) {
 
 		const base = safeName.replace(/\.[^.]+$/, '');
 		const finalName = `${timestamp}_${base}.png`;
-		const outPath = path.join(uploadsDir, finalName);
-		fs.writeFileSync(outPath, pngBuffer);
+		const thumbName = `${timestamp}_${base}-thumb.png`;
+		await Promise.all([
+			env.FILES.put(`uploads/${finalName}`, png),
+			env.FILES.put(`uploads/${thumbName}`, await toPng(png, 256)),
+		]);
 
-		// Create a thumbnail
-		try {
-			const thumbPng = await sharp(pngBuffer)
-				.resize({
-					width: 256,
-					height: 256,
-					fit: 'inside',
-					withoutEnlargement: true,
-				})
-				.png({ compressionLevel: 9 })
-				.toBuffer();
-			const thumbName = `${timestamp}_${base}-thumb.png`;
-			const thumbPath = path.join(uploadsDir, thumbName);
-			fs.writeFileSync(thumbPath, thumbPng);
-		} catch {}
-
-		const baseForUrl = finalName.replace(/\.[^.]+$/, '');
 		const fileUrl = `/uploads/${finalName}`;
-		const thumbUrl = `/uploads/${baseForUrl}-thumb.png`;
+		const thumbUrl = `/uploads/${thumbName}`;
 		return Response.json({
 			success: true,
 			data: { fileUrl, filename: finalName, thumbUrl },

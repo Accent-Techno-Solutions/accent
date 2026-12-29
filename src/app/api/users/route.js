@@ -479,10 +479,7 @@ export async function PUT(request) {
 		if (isPermissionEditorRequest(data)) {
 			const payload = parsePermissionEditorPayload(data);
 			db = await dbConnect();
-			const trustedIp = request.headers.get('x-vercel-forwarded-for');
-			const ipAddress = trustedIp
-				? trustedIp.split(',')[0].trim() || 'unknown'
-				: 'unknown';
+			const ipAddress = request.headers.get('cf-connecting-ip') || 'unknown';
 			const updated = await updateUserPermissions({
 				db,
 				actor: auth.user,

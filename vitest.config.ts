@@ -29,6 +29,10 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			'@': path.resolve(__dirname, './src'),
+			'cloudflare:workers': path.resolve(
+				__dirname,
+				'./scripts/testing/cloudflare-workers.ts'
+			),
 		},
 	},
 });

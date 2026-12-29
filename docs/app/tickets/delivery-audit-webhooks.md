@@ -108,7 +108,7 @@ existing ticket access rules.
 
 ## Prerequisites
 
-- A public HTTPS endpoint. Production is the Vercel deployment. Local testing
+- A public HTTPS endpoint. Production is the Cloudflare Worker. Local testing
   needs a tunnel, because Resend cannot reach `127.0.0.1`.
 - A webhook signing secret (`whsec_...`), stored as a server-only environment
   variable beside `RESEND_API_KEY`, never prefixed `NEXT_PUBLIC_`.

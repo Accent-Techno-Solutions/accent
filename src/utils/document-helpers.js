@@ -10,9 +10,8 @@ import {
 	requireProjectAccess,
 } from '@/lib/project-rights';
 import { query } from '@/utils/database';
-import { readFile } from 'fs/promises';
-import { existsSync } from 'fs';
-import path from 'path';
+import path from 'node:path';
+import { env } from 'cloudflare:workers';
 import { NextResponse } from 'next/server';
 
 export const ENTITY_RESOURCE_MAP = {
@@ -55,6 +54,11 @@ export const ALLOWED_EXTENSIONS = [
 ];
 
 export const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
+
+/** Storage key of a document. The basename keeps it in its own prefix (SEC-10). */
+export function documentKey(fileName) {
+	return `documents/${path.basename(fileName)}`;
+}
 
 /**
  * Verify whether the referenced entity exists and is not soft-deleted
@@ -173,49 +177,23 @@ export async function handleDocumentDownload(request, docId) {
 		}
 	}
 
-	// 4. Safely locate file on disk (SEC-10 Path Traversal prevention)
-	const safeFileName = path.basename(doc.file_name || doc.file_url);
-	const privateFilePath = path.join(
-		process.cwd(),
-		'private',
-		'documents',
-		safeFileName
-	);
-
-	let targetFilePath = null;
-	if (existsSync(privateFilePath)) {
-		targetFilePath = privateFilePath;
-	} else {
-		// Fallback for legacy uploads in public directory
-		const publicFilePath = path.join(
-			process.cwd(),
-			'public',
-			'uploads',
-			'documents',
-			safeFileName
-		);
-		if (existsSync(publicFilePath)) {
-			targetFilePath = publicFilePath;
-		}
-	}
-
-	if (!targetFilePath) {
-		return NextResponse.json(
-			{ success: false, error: 'File not found on server' },
-			{ status: 404 }
-		);
-	}
-
-	// 5. Read file and serve with strict security headers (SEC-06 & SEC-24)
+	// 4. Read the file and serve it with strict security headers (SEC-06 & SEC-24)
 	try {
-		const fileBuffer = await readFile(targetFilePath);
+		const safeFileName = path.basename(doc.file_name || doc.file_url);
+		const file = await env.FILES.get(documentKey(safeFileName), 'stream');
+		if (!file) {
+			return NextResponse.json(
+				{ success: false, error: 'File not found on server' },
+				{ status: 404 }
+			);
+		}
 		const safeOriginalName = (doc.original_name || safeFileName).replace(
 			/["\r\n]/g,
 			'_'
 		);
 		const contentType = doc.file_type || 'application/octet-stream';
 
-		return new NextResponse(fileBuffer, {
+		return new NextResponse(file, {
 			status: 200,
 			headers: {
 				'Content-Type': contentType,

@@ -6,18 +6,18 @@ These files hold development entry points, the migration orchestrator, operation
 
 ## Entry points
 
-| Command                                        | File                                                                            | Purpose                                             |
-| ---------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `npm run migrate` / `migrate:status`           | [migrate.ts](../../../scripts/migrate.ts)                                       | Apply or inspect the Drizzle ledger.                |
-| `npm run migrate:prod` / `migrate:prod:status` | [migrate.ts](../../../scripts/migrate.ts)                                       | Same commands for an approved production target.    |
-| `npm run seed`                                 | [seed.ts](../../../scripts/seed.ts)                                             | Run the two development seeds.                      |
-| `npm run test:integration`                     | [leads-integration/cli.ts](../../../scripts/leads-integration/cli.ts)           | Leads HTTP scenarios against a disposable database. |
-| `npm run test:e2e`                             | [e2e/cli.ts](../../../scripts/e2e/cli.ts)                                       | Playwright browser groups on owned runtimes.        |
-| `npm run sweep:work-sessions`                  | [close-stale-work-sessions.mjs](../../../scripts/close-stale-work-sessions.mjs) | End inactive Work Sessions.                         |
-| `npm run audit:account-links`                  | [audit-account-links.ts](../../../scripts/audit-account-links.ts)               | Read-only account-link audit.                       |
-| `npm run security:preflight`                   | [predeploy-check.mjs](../../../scripts/predeploy-check.mjs)                     | Read-only deploy preflight.                         |
-| `npm run security:scrub`                       | [scrub-stored-html.mjs](../../../scripts/scrub-stored-html.mjs)                 | Sanitize stored rich text.                          |
-| `npm run security:poc-reruns`                  | [security-poc-reruns.mjs](../../../scripts/security-poc-reruns.mjs)             | Re-run audit PoCs for evidence.                     |
+| Command                                         | File                                                                            | Purpose                                             |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `pnpm run migrate` / `migrate:status`           | [migrate.ts](../../../scripts/migrate.ts)                                       | Apply or inspect the Drizzle ledger.                |
+| `pnpm run migrate:prod` / `migrate:prod:status` | [migrate.ts](../../../scripts/migrate.ts)                                       | Same commands for an approved production target.    |
+| `pnpm run seed`                                 | [seed.ts](../../../scripts/seed.ts)                                             | Run the two development seeds.                      |
+| `pnpm run test:integration`                     | [leads-integration/cli.ts](../../../scripts/leads-integration/cli.ts)           | Leads HTTP scenarios against a disposable database. |
+| `pnpm run test:e2e`                             | [e2e/cli.ts](../../../scripts/e2e/cli.ts)                                       | Playwright browser groups on owned runtimes.        |
+| `pnpm run sweep:work-sessions`                  | [close-stale-work-sessions.mjs](../../../scripts/close-stale-work-sessions.mjs) | End inactive Work Sessions.                         |
+| `pnpm run audit:account-links`                  | [audit-account-links.ts](../../../scripts/audit-account-links.ts)               | Read-only account-link audit.                       |
+| `pnpm run security:preflight`                   | [predeploy-check.mjs](../../../scripts/predeploy-check.mjs)                     | Read-only deploy preflight.                         |
+| `pnpm run security:scrub`                       | [scrub-stored-html.mjs](../../../scripts/scrub-stored-html.mjs)                 | Sanitize stored rich text.                          |
+| `pnpm run security:poc-reruns`                  | [security-poc-reruns.mjs](../../../scripts/security-poc-reruns.mjs)             | Re-run audit PoCs for evidence.                     |
 
 ## Guides by purpose
 
@@ -48,7 +48,7 @@ Every tracked file directly in `scripts/` is named by one of these guides. The h
 
 - `NODE_ENV` changes which `DEV_DB_*`, `STAGING_DB_*`, or `PROD_DB_*` pair a script uses. Check it before running any database script.
 - Legacy scripts under `scripts/*.js` and `scripts/*.cjs` bypass current seed safety. Treat them as historical fixtures unless a guide names them as current.
-- On Windows the development server owns a process tree. Harnesses use `taskkill /T /F`; killing the parent alone orphans the port and `.next/dev` lock.
+- On Windows the development server owns a process tree. Harnesses use `taskkill /T /F`; killing the parent alone orphans the port.
 - Migration folder names are ledger identity. A rename fails even when the SQL and timestamp stay the same.
 - `scripts/testing/require-route-auth.ts` implements the authorization rule. Root [oxlint.config.ts](../../../oxlint.config.ts) and [package.json](../../../package.json) own the current plugin, allowlist, and suppression-check wiring; read those files for active commands.
 

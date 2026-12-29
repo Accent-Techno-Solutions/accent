@@ -6,15 +6,15 @@ import {
 	ALLOWED_TYPES,
 	ALLOWED_EXTENSIONS,
 	MAX_FILE_SIZE,
+	documentKey,
 	verifyEntityExists,
 } from '@/utils/document-helpers';
-import { writeFile, mkdir, unlink } from 'fs/promises';
-import { existsSync } from 'fs';
 import {
 	hasMarkupSignature,
 	MARKUP_REJECTION_ERROR,
 } from '@/lib/upload-validation';
-import path from 'path';
+import path from 'node:path';
+import { env } from 'cloudflare:workers';
 import { v4 as uuidv4 } from 'uuid';
 import { query } from '@/utils/database';
 import {
@@ -100,7 +100,11 @@ export async function POST(request) {
 		} else {
 			// RBAC authorization check (SEC-06)
 			const resource = ENTITY_RESOURCE_MAP[entityType];
-			const auth = await ensurePermission(request, resource, PERMISSIONS.UPDATE);
+			const auth = await ensurePermission(
+				request,
+				resource,
+				PERMISSIONS.UPDATE
+			);
 			if (auth instanceof Response) return auth;
 			if (!auth.authorized) {
 				return NextResponse.json(
@@ -149,7 +153,7 @@ export async function POST(request) {
 		}
 
 		// C1: validate the payload itself — a renamed HTML/SVG/script file must
-		// not be stored in private/documents, whatever MIME it declares.
+		// not be stored, whatever MIME it declares.
 		const bytes = await file.arrayBuffer();
 		const buffer = Buffer.from(bytes);
 		if (hasMarkupSignature(buffer)) {
@@ -164,15 +168,8 @@ export async function POST(request) {
 		const docId = uuidv4();
 		const uniqueFilename = `${docId}${extension}`;
 
-		// Store in private directory (SEC-06)
-		const uploadDir = path.join(process.cwd(), 'private', 'documents');
-		if (!existsSync(uploadDir)) {
-			await mkdir(uploadDir, { recursive: true });
-		}
-
-		// Save file to disk
-		const filePath = path.join(uploadDir, uniqueFilename);
-		await writeFile(filePath, buffer);
+		// Private store: only the authenticated download route reads it (SEC-06)
+		await env.FILES.put(documentKey(uniqueFilename), bytes);
 
 		const downloadUrl = `/api/document-upload/download?id=${docId}`;
 		const safeOriginalName = path.basename(fileName);
@@ -394,33 +391,7 @@ export async function DELETE(request) {
 		// Delete from DB
 		await query(`DELETE FROM entity_documents WHERE id = ?`, [docId]);
 
-		// Safely delete file from disk (SEC-10 Path Traversal prevention)
-		try {
-			const safeFileName = path.basename(doc.file_name || doc.file_url);
-			const privateFilePath = path.join(
-				process.cwd(),
-				'private',
-				'documents',
-				safeFileName
-			);
-			if (existsSync(privateFilePath)) {
-				await unlink(privateFilePath);
-			} else {
-				// Check legacy public path if it existed
-				const publicFilePath = path.join(
-					process.cwd(),
-					'public',
-					'uploads',
-					'documents',
-					safeFileName
-				);
-				if (existsSync(publicFilePath)) {
-					await unlink(publicFilePath);
-				}
-			}
-		} catch {
-			// File may already be deleted on disk — ignore unlink errors
-		}
+		await env.FILES.delete(documentKey(doc.file_name || doc.file_url));
 
 		return NextResponse.json({
 			success: true,

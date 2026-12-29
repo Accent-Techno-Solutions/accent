@@ -4,11 +4,11 @@ import process from 'node:process';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-// mysql2 and bcrypt are production dependencies of this repo (package.json),
+// mysql2 and bcryptjs are production dependencies of this repo (package.json),
 // so the runner needs no extra install. Requiring them here keeps the runner
-// runnable with plain `node` and unit-testable without the Next server.
+// runnable with plain `node` and unit-testable without the app server.
 const mysql = require('mysql2/promise');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 
 export const SAFETY_ENV_VARS = [
 	'INTEGRATION_DB_HOST',

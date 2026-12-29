@@ -1,6 +1,6 @@
 /**
  * Dev-only seed — idempotent, never runs in production.
- * Run manually: `npm run seed` (runs both) or `npm run seed:dev`.
+ * Run manually: `pnpm run seed` (runs both) or `pnpm run seed:dev`.
  * Requires companies from 01_dev_dummy_data.js (or existing DB).
  */
 import {

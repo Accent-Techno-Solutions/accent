@@ -1,9 +1,6 @@
 import fs from 'node:fs';
-import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
-
-// Load env from .env.local for server-side tools/scripts that may not automatically load it
-dotenv.config();
+import { getDbScope, trackDbWork } from './request-scope.ts';
 
 /**
  * Resolve the mysql2 TLS options from the environment (SEC-20).
@@ -40,11 +37,20 @@ export function getDbSslConfig() {
 	};
 }
 
-// Use globalThis to persist across HMR reloads in dev
-let pool = globalThis.__dbPool || null;
-let _shutdownRegistered = globalThis.__dbShutdownRegistered || false;
+let warnedAboutPlaintext = false;
 
-export async function dbConnect() {
+/**
+ * Take a connection from the current request's pool, creating the pool on
+ * first use. The pool stays open until every connection is released.
+ *
+ * @returns {Promise<any>} a mysql2 `PoolConnection`
+ */
+export function dbConnect() {
+	return trackDbWork(acquireConnection());
+}
+
+async function acquireConnection() {
+	const scope = getDbScope();
 	const host = process.env.DB_HOST;
 	const port = Number(process.env.DB_PORT);
 	const env = process.env.NODE_ENV || 'development';
@@ -63,18 +69,18 @@ export async function dbConnect() {
 		password = process.env.DEV_DB_PASSWORD;
 	}
 	const connectTimeout = Number(process.env.DB_CONNECT_TIMEOUT || 10000); // ms
-	// Optimized for production: allow more connections but manage idle efficiently
-	// Increased from 10 to 25 to handle concurrent users and polling
-	// Keep this LOW (5–8) to stay under MySQL's max_user_connections.
+	// Per request, not per process: concurrent requests multiply this figure, so
+	// keep it LOW (5 or less) to stay under MySQL's max_connections.
 	// waitForConnections + queueLimit handles bursts via queuing, not more connections.
 	const connectionLimit = Number(process.env.DB_CONNECTION_LIMIT || 5);
 	const maxRetries = Number(process.env.DB_CONNECT_RETRIES || 3);
 
 	// Initialize pool once
-	if (!pool) {
+	if (!scope.appPool) {
 		// Resolved once per pool init (reads the CA file) — not per acquisition.
 		const ssl = getDbSslConfig();
-		if (!ssl && env === 'production') {
+		if (!ssl && env === 'production' && !warnedAboutPlaintext) {
+			warnedAboutPlaintext = true;
 			console.warn(
 				'[DB] DB_SSL_MODE is off in production — SEC-20 requires DB_SSL_MODE=verify once the server requires TLS.'
 			);
@@ -87,7 +93,7 @@ export async function dbConnect() {
 		while (attempt <= maxRetries) {
 			const tryHost = tryHosts[Math.min(attempt, tryHosts.length - 1)];
 			try {
-				pool = mysql.createPool({
+				const pool = mysql.createPool({
 					host: tryHost,
 					port,
 					database,
@@ -103,25 +109,25 @@ export async function dbConnect() {
 					idleTimeout: 30000, // 30s idle before teardown (was 120s)
 					enableKeepAlive: true,
 					keepAliveInitialDelay: 10000,
+					// The Workers runtime forbids the generated row parsers.
+					disableEval: true,
 					ssl,
 				});
-				// Warm a connection to validate database existence
-				const test = await pool.getConnection();
-				test.release();
-
-				// Add pool error handlers and monitoring
+				scope.appPool = pool;
+				// A dropped connection must not surface as an unhandled 'error' event.
 				pool.on('connection', (connection) => {
 					connection.on('error', (err) => {
 						console.error('MySQL connection error:', err);
 					});
 				});
-
-				// Pool stats logging disabled for performance
+				// Warm a connection to validate database existence
+				const test = await pool.getConnection();
+				test.release();
 				lastError = undefined;
 				break; // success
 			} catch (err) {
 				lastError = err;
-				pool = null; // Reset pool on failure so next attempt can recreate it
+				scope.appPool = null; // Reset pool on failure so next attempt can recreate it
 				// Auto-create database if it doesn't exist, then recreate pool
 				if (err && (err.code === 'ER_BAD_DB_ERROR' || err.errno === 1049)) {
 					const admin = await mysql.createConnection({
@@ -130,6 +136,7 @@ export async function dbConnect() {
 						user,
 						password,
 						connectTimeout,
+						disableEval: true,
 						ssl,
 					});
 					try {
@@ -154,29 +161,13 @@ export async function dbConnect() {
 				throw err;
 			}
 		}
-		if (!pool && lastError) {
+		if (!scope.appPool && lastError) {
 			const enriched = new Error(
 				`DB_CONNECTION_FAILED: Could not connect to MySQL at ${host}:${port} after ${maxRetries + 1} attempt(s). Last error: ${lastError?.code || lastError?.message}`
 			);
 			enriched.code = 'DB_CONNECTION_FAILED';
 			enriched.cause = lastError;
 			throw enriched;
-		}
-
-		// Persist pool on globalThis so HMR doesn't orphan it
-		globalThis.__dbPool = pool;
-
-		// Register graceful shutdown handlers once (survives HMR via globalThis flag)
-		if (!_shutdownRegistered) {
-			_shutdownRegistered = true;
-			globalThis.__dbShutdownRegistered = true;
-			const gracefulShutdown = async (signal) => {
-				console.log(`[DB Pool] Received ${signal}, closing pool...`);
-				await closePool();
-				process.exit(0);
-			};
-			process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-			process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 		}
 	}
 
@@ -186,7 +177,7 @@ export async function dbConnect() {
 	const MAX_CONN_RETRIES = 3;
 	while (true) {
 		try {
-			conn = await pool.getConnection();
+			conn = await scope.appPool.getConnection();
 			break;
 		} catch (err) {
 			connAttempts++;
@@ -216,12 +207,16 @@ export async function dbConnect() {
 
 	// Wrap release to prevent double-release (common in finally blocks)
 	const originalRelease = conn.release.bind(conn);
+	const { promise: checkedOut, resolve: markReleased } =
+		Promise.withResolvers();
+	trackDbWork(checkedOut);
 	let released = false;
 	conn.release = function () {
 		if (released) {
 			return;
 		}
 		released = true;
+		markReleased();
 		return originalRelease();
 	};
 
@@ -233,19 +228,20 @@ export async function dbConnect() {
 
 // Export function to close pool (useful for cleanup)
 export async function closePool() {
-	if (pool) {
+	const scope = getDbScope();
+	if (scope.appPool) {
 		try {
-			await pool.end();
+			await scope.appPool.end();
 		} catch (err) {
 			console.error('Error closing MySQL pool:', err);
 		}
-		pool = null;
-		globalThis.__dbPool = null;
+		scope.appPool = null;
 	}
 }
 
 // Export function to get pool stats (for debugging)
 export function getPoolStats() {
+	const pool = getDbScope().appPool;
 	if (!pool) return null;
 	return {
 		totalConnections: pool.pool?._allConnections?.length || 0,
@@ -350,18 +346,16 @@ export async function withTransaction(fn, options = {}) {
  * @param {any[]} [params]
  * @returns {Promise<[any[], any]>}
  */
-export async function query(sql, params = []) {
-	await ensurePool();
-	return pool.execute(sql, params);
+export function query(sql, params = []) {
+	return trackDbWork(executeOnPool(sql, params));
 }
 
-/**
- * Ensure pool is initialized (called internally by query())
- */
-async function ensurePool() {
-	if (!pool) {
+async function executeOnPool(sql, params) {
+	const scope = getDbScope();
+	if (!scope.appPool) {
 		// dbConnect creates the pool as a side effect, then we release the connection
 		const conn = await dbConnect();
 		conn.release();
 	}
+	return scope.appPool.execute(sql, params);
 }

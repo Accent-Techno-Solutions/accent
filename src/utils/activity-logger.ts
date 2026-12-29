@@ -55,12 +55,8 @@ export async function logActivity({
 		let userAgent: string | null = null;
 
 		if (request) {
-			// Get IP address from various headers
-			ipAddress =
-				request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-				request.headers.get('x-real-ip') ||
-				request.headers.get('cf-connecting-ip') ||
-				null;
+			// Cloudflare sets this header; clients cannot spoof it.
+			ipAddress = request.headers.get('cf-connecting-ip');
 
 			userAgent = request.headers.get('user-agent') || null;
 		}

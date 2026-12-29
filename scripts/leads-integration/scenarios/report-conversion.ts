@@ -550,7 +550,7 @@ async function seedReader(
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
-			'x-vercel-forwarded-for': `127.0.0.${40 + index}`,
+			'cf-connecting-ip': `127.0.0.${40 + index}`,
 		},
 		body: JSON.stringify({ username, password }),
 	});

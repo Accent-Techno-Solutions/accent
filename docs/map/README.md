@@ -20,6 +20,7 @@ Map documents themselves belong to the [documentation boundary](docs/README.md);
 
 | Repository path          | Context                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------ |
+| `worker/`                | [Worker entrypoint and scheduled trigger](worker/README.md)                    |
 | `src/`                   | [Application layers and cross-layer navigation](src/README.md)                 |
 | `src/app/`               | [Pages, shell, and HTTP handlers](src/app/README.md)                           |
 | `src/components/`        | [Shared and feature UI](src/components/README.md)                              |

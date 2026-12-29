@@ -235,3 +235,9 @@ vite.config.ts.timestamp-*
 /.github/agents/impeccable-*.agent.md
 /.github/hooks/impeccable.json
 /.codex/hooks.json
+.vinext/
+.cloudflare/
+
+# Local secrets file for the first `cf deploy --secrets-file`
+/cf-secrets.json
+.dev.vars*

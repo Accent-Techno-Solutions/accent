@@ -9,7 +9,7 @@ Two documents split audience. The operator guide describes the current screens a
 | Document                                                                | Use it for                                                                                                                                                         |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [Lead operator guide](../../../../../docs/app/leads/operator-guide.md)  | Creating and editing an enquiry, assigning owners, importing CSV, the stage vocabulary, legacy review, activity logging, queues, and the Lead-to-Proposal handoff. |
-| [Leads integration guide](../../../../../docs/app/leads/integration.md) | Running `npm run test:integration` against a disposable MariaDB database. Documents fixtures, eighty-five scenarios, `--keep`, CI wiring, and troubleshooting.     |
+| [Leads integration guide](../../../../../docs/app/leads/integration.md) | Running `pnpm run test:integration` against a disposable MariaDB database. Documents fixtures, eighty-five scenarios, `--keep`, CI wiring, and troubleshooting.    |
 
 ## Current behavior
 
@@ -32,7 +32,6 @@ Two documents split audience. The operator guide describes the current screens a
 ## Workarounds and traps
 
 - The integration guide's verification record dated 2026-10-20 says eighty-three scenarios, Node 24, and older command names. The current table has eighty-five scenarios and CI uses Node 26. Treat the record as history for that revision, not current counts.
-- The harness runs Next.js with Webpack on Windows because Turbopack intermittently returned HTML 404 for existing routes. CI keeps the default bundler.
 - The staged ticket-369 and ticket-370 migrations are pinned by manifest ID in the runner. Renaming either historical ID requires updating the runner constants.
 - A selected scenario still migrates and seeds the full fixture set. It shorts the run, not the setup.
 - `--keep` retains the server and database only after a full pass; cleanup drops the database on failure and aborts if the drop fails.

@@ -5,7 +5,7 @@
 [pre-commit](../../../.husky/pre-commit) delegates to `lint-staged`.
 The actual file groups and commands live in [package.json](../../../package.json), not in the hook.
 
-[pre-push](../../../.husky/pre-push) runs `npm run lint` and `npm run test:affected` and blocks a push when either fails. Documentation-only pushes skip both. The production build runs in CI.
+[pre-push](../../../.husky/pre-push) runs `pnpm run lint` and `pnpm run test:affected` and blocks a push when either fails. Documentation-only pushes skip both. The production build runs in CI.
 
 ## Boundaries and decisions
 

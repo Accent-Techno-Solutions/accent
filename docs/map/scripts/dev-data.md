@@ -6,24 +6,24 @@ Only [seed.ts](../../../scripts/seed.ts) is a documented current seed command. T
 
 ## Files
 
-| File                                                                                  | Role                                  | Target behaviour                                                    |
-| ------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------- |
-| [seed.ts](../../../scripts/seed.ts)                                                   | Current dev seed command              | Refuses non-development and unsafe targets.                         |
-| [seed-queries.ts](../../../scripts/seed-queries.ts)                                   | Seed read and insert helpers          | Drizzle SQL over the caller's connection.                           |
-| [seed-attendance-report-dev.js](../../../scripts/seed-attendance-report-dev.js)       | Attendance Report fixtures            | Refuses production, staging, or a database name without `dev`.      |
-| [seed-account-head-master.js](../../../scripts/seed-account-head-master.js)           | Account-head master rows              | Direct `DB_*`; creates the table.                                   |
-| [seed-category-master.js](../../../scripts/seed-category-master.js)                   | Category master rows                  | Direct `DB_*`; creates the table.                                   |
-| [seed-description-master.js](../../../scripts/seed-description-master.js)             | Description master rows               | Direct `DB_*`; creates the table.                                   |
-| [seed-dummy-data.js](../../../scripts/seed-dummy-data.js)                             | Historical empty-database helper      | Delegates to `npm run migrate` only with `ALLOW_STANDALONE_SEED=1`. |
-| [seed-proj005-mock.js](../../../scripts/seed-proj005-mock.js)                         | PROJ-005 activity fixtures            | Always `DEV_DB_*`.                                                  |
-| [seed-rahul-multi-project-cost.js](../../../scripts/seed-rahul-multi-project-cost.js) | Multi-project cost fixtures           | Always `DEV_DB_*`.                                                  |
-| [seed-rahul-sharma-mock.js](../../../scripts/seed-rahul-sharma-mock.js)               | Salary profile and structure fixtures | `dbConnect()` follows `NODE_ENV`.                                   |
-| [add-rahul-sharma-payroll.js](../../../scripts/add-rahul-sharma-payroll.js)           | Adds the fixture employee             | `dbConnect()` follows `NODE_ENV`.                                   |
-| [import-salary-sheet.cjs](../../../scripts/import-salary-sheet.cjs)                   | Excel payroll-slip import             | `.env.local`; unprefixed `DB_*`.                                    |
-| [migrate-activity-assignments.js](../../../scripts/migrate-activity-assignments.js)   | One-time JSON-to-table copy           | Follows `NODE_ENV`; upserts assignments.                            |
-| [create_super_admin.sql](../../../scripts/create_super_admin.sql)                     | Historical manual SQL                 | Operator runs it by hand.                                           |
-| [verify-proj005.js](../../../scripts/verify-proj005.js)                               | Read-only fixture check               | Always `DEV_DB_*`.                                                  |
-| [verify-rahul-cost.js](../../../scripts/verify-rahul-cost.js)                         | Read-only cost report check           | Always `DEV_DB_*`.                                                  |
+| File                                                                                  | Role                                  | Target behaviour                                                     |
+| ------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
+| [seed.ts](../../../scripts/seed.ts)                                                   | Current dev seed command              | Refuses non-development and unsafe targets.                          |
+| [seed-queries.ts](../../../scripts/seed-queries.ts)                                   | Seed read and insert helpers          | Drizzle SQL over the caller's connection.                            |
+| [seed-attendance-report-dev.js](../../../scripts/seed-attendance-report-dev.js)       | Attendance Report fixtures            | Refuses production, staging, or a database name without `dev`.       |
+| [seed-account-head-master.js](../../../scripts/seed-account-head-master.js)           | Account-head master rows              | Direct `DB_*`; creates the table.                                    |
+| [seed-category-master.js](../../../scripts/seed-category-master.js)                   | Category master rows                  | Direct `DB_*`; creates the table.                                    |
+| [seed-description-master.js](../../../scripts/seed-description-master.js)             | Description master rows               | Direct `DB_*`; creates the table.                                    |
+| [seed-dummy-data.js](../../../scripts/seed-dummy-data.js)                             | Historical empty-database helper      | Delegates to `pnpm run migrate` only with `ALLOW_STANDALONE_SEED=1`. |
+| [seed-proj005-mock.js](../../../scripts/seed-proj005-mock.js)                         | PROJ-005 activity fixtures            | Always `DEV_DB_*`.                                                   |
+| [seed-rahul-multi-project-cost.js](../../../scripts/seed-rahul-multi-project-cost.js) | Multi-project cost fixtures           | Always `DEV_DB_*`.                                                   |
+| [seed-rahul-sharma-mock.js](../../../scripts/seed-rahul-sharma-mock.js)               | Salary profile and structure fixtures | `dbConnect()` follows `NODE_ENV`.                                    |
+| [add-rahul-sharma-payroll.js](../../../scripts/add-rahul-sharma-payroll.js)           | Adds the fixture employee             | `dbConnect()` follows `NODE_ENV`.                                    |
+| [import-salary-sheet.cjs](../../../scripts/import-salary-sheet.cjs)                   | Excel payroll-slip import             | `.env.local`; unprefixed `DB_*`.                                     |
+| [migrate-activity-assignments.js](../../../scripts/migrate-activity-assignments.js)   | One-time JSON-to-table copy           | Follows `NODE_ENV`; upserts assignments.                             |
+| [create_super_admin.sql](../../../scripts/create_super_admin.sql)                     | Historical manual SQL                 | Operator runs it by hand.                                            |
+| [verify-proj005.js](../../../scripts/verify-proj005.js)                               | Read-only fixture check               | Always `DEV_DB_*`.                                                   |
+| [verify-rahul-cost.js](../../../scripts/verify-rahul-cost.js)                         | Read-only cost report check           | Always `DEV_DB_*`.                                                   |
 
 ## Canonical seed
 

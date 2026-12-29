@@ -45,7 +45,7 @@ Dry-run is the default. `--apply` uses compare-and-swap on the exact read value;
 
 ## Security evidence
 
-The PoC rerun needs `piolium/findings` and `.next/BUILD_ID`. When either is missing it prints how to obtain the bundle and exits 0 without an artifact. Otherwise it starts `next start` on port 3122 with `DEV_DB_*` copied onto `PROD_DB_*`, then runs the C1, C2, and H1 PoCs. It records static lint, the route-suppression scanner, PoC status, a redacted summary, and the server-log tail.
+The PoC rerun needs `piolium/findings` and `.cloudflare/output/v1/config.json`. When either is missing it prints how to obtain the bundle and exits 0 without an artifact. Otherwise it starts `vite preview` on port 3122 with `DEV_DB_*` copied onto `PROD_DB_*`, then runs the C1, C2, and H1 PoCs. It records static lint, the route-suppression scanner, PoC status, a redacted summary, and the server-log tail.
 
 If the route-suppression scanner cannot run, the recorded command fails; treat that as an environment gap, not proof from the script.
 

@@ -1,13 +1,9 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { NextResponse } from 'next/server';
-import puppeteer from 'puppeteer';
-import chromium from '@sparticuz/chromium';
 import { dbConnect } from '@/utils/database';
 import { escapeHtml } from '@/lib/escape-html';
 import { sanitizeRichText } from '@/lib/sanitize';
-import { blockNonLocalRequests } from '@/lib/pdf-request-guard';
-import { localPdfBrowserArgs } from '@/lib/pdf-browser-args';
+import { accentLogoDataUri } from '@/lib/public-asset';
+import { renderPdf } from '@/lib/render-pdf';
 import {
 	ensurePermission,
 	RESOURCES,
@@ -15,14 +11,6 @@ import {
 } from '@/utils/api-permissions';
 
 export const runtime = 'nodejs';
-
-// Vercel applies its own default execution budget (10–15 s) on top of the
-// plan limit. A cold invocation must first inflate the ~50 MB Chromium
-// Brotli pack into /tmp and only then render an A4 document, which does not
-// fit inside the platform default — the browser launch is cut off and the
-// request dies with the generic 500. 60 s covers the cold inflate plus a
-// full render; warm renders still finish in under a second.
-export const maxDuration = 60;
 
 // GET - Download quotation as PDF
 export async function GET(request) {
@@ -48,10 +36,6 @@ export async function GET(request) {
 				{ status: 400 }
 			);
 		}
-
-		console.log(
-			`[quotation-pdf] start id=${id} source=${source} isVercel=${process.env.VERCEL === '1'} cwd=${process.cwd()}`
-		);
 
 		connection = await dbConnect();
 
@@ -336,109 +320,24 @@ export async function GET(request) {
 			width: 1240,
 		};
 
-		const isVercel = process.env.VERCEL === '1';
-		if (isVercel) {
-			console.log('[quotation-pdf] launching chromium (@sparticuz)');
-			// WebGL never helps a 2D print render; disabling graphics the
-			// documented way keeps the swiftshader/angle acceleration flags
-			// out of the arg list. Must happen before chromium.args is read.
-			chromium.setGraphicsMode = false;
-			// Launch exactly as the README prescribes for serverless: pass
-			// chromium.args through puppeteer.defaultArgs with headless:
-			// 'shell'. The bundled headless_shell binary does not support the
-			// "new" headless mode (README FAQ), which is what puppeteer 25
-			// would pass for headless: true. --no-sandbox ships with the
-			// package list and --disable-dev-shm-usage with puppeteer's own
-			// defaults; both are re-ensured here (mirroring
-			// src/lib/pdf-browser-args.ts) so a small container /dev/shm can
-			// never break the launch.
-			const vercelArgs = [...chromium.args];
-			for (const required of ['--disable-dev-shm-usage', '--no-sandbox']) {
-				if (!vercelArgs.includes(required)) vercelArgs.push(required);
-			}
-			try {
-				const extractStart = Date.now();
-				const executablePath = await chromium.executablePath();
-				console.log(
-					`[quotation-pdf] chromium extracted to ${executablePath} in ${Date.now() - extractStart}ms`
-				);
-				const launchStart = Date.now();
-				browser = await puppeteer.launch({
-					// defaultArgs is async in puppeteer 25 — it must be awaited
-					// or launch receives a Promise and throws on .filter().
-					args: await puppeteer.defaultArgs({
-						args: vercelArgs,
-						headless: 'shell',
-					}),
-					defaultViewport: viewport,
-					executablePath,
-					headless: 'shell',
-				});
-				console.log(
-					`[quotation-pdf] browser launched in ${Date.now() - launchStart}ms (${vercelArgs.length} args)`
-				);
-			} catch (error) {
-				// Separate an inflate/launch failure from the render pipeline
-				// so deployments can tell "Chromium never started" (cold-start
-				// budget, missing br files) from "PDF generation failed".
-				// The stack trace is logged, never sent back to the client.
-				// browser is unassigned here, and the outer `finally`
-				// (below) still closes the browser when there is one and
-				// ends the DB connection either way.
-				console.error('Error launching PDF browser on Vercel:', error);
-				return NextResponse.json(
-					{ success: false, error: 'Failed to launch the PDF browser' },
-					{ status: 500 }
-				);
-			}
-		} else {
-			// Use puppeteer's bundled Chromium – no executablePath needed
-			browser = await puppeteer.launch({
-				args: localPdfBrowserArgs(),
-				headless: true,
-				defaultViewport: viewport,
-			});
-		}
-
-		const page = await browser.newPage();
-		await page.emulateMediaType('print');
-		await blockNonLocalRequests(page);
-		await page.setContent(html, {
-			waitUntil: 'networkidle0',
-		});
-		console.log('[quotation-pdf] html rendered in browser');
-		const imageReadyExpression = [
-			'Array.from(document.images).every(function (image) {',
-			'  return image.complete',
-			'    ' +
-				String.fromCharCode(38, 38) +
-				' image.naturalWidth ' +
-				String.fromCharCode(62) +
-				' 0;',
-			'})',
-		].join(' ');
-		await page
-			.waitForFunction(imageReadyExpression, { timeout: 5000 })
-			.then(() => console.log('[quotation-pdf] images ready'))
-			.catch(() =>
-				console.log('[quotation-pdf] image wait timed out; continuing')
-			);
-
-		const pdf = await page.pdf({
-			format: 'A4',
-			printBackground: true,
-			preferCSSPageSize: true,
-			displayHeaderFooter: false,
-			margin: {
-				top: '15mm',
-				right: '15mm',
-				bottom: '20mm',
-				left: '15mm',
+		const pdf = await renderPdf(html, {
+			viewport,
+			images: 'best-effort',
+			pdf: {
+				format: 'A4',
+				printBackground: true,
+				preferCSSPageSize: true,
+				displayHeaderFooter: false,
+				margin: {
+					top: '15mm',
+					right: '15mm',
+					bottom: '20mm',
+					left: '15mm',
+				},
 			},
 		});
-		console.log(`[quotation-pdf] pdf rendered bytes=${pdf.length}`);
 
-		return new Response(Buffer.from(pdf), {
+		return new Response(pdf, {
 			status: 200,
 			headers: {
 				'Content-Type': 'application/pdf',
@@ -452,33 +351,12 @@ export async function GET(request) {
 			{ status: 500 }
 		);
 	} finally {
-		if (browser) {
-			try {
-				await browser.close();
-			} catch (closeError) {
-				console.error('Error closing browser:', closeError);
-			}
-		}
 		if (connection) await connection.end();
 	}
 }
 
 function sanitizeFileName(value) {
 	return value.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
-}
-
-async function getAccentLogoDataUri(origin) {
-	try {
-		const logoPath = join(process.cwd(), 'public', 'accent-logo.png');
-		const logoBuffer = await readFile(logoPath);
-		console.log(`[quotation-pdf] logo read from disk: ${logoPath}`);
-		return `data:image/png;base64,${logoBuffer.toString('base64')}`;
-	} catch (err) {
-		console.log(
-			`[quotation-pdf] logo disk read failed (${err?.code || err?.message || err}); falling back to ${origin}/accent-logo.png`
-		);
-		return `${origin}/accent-logo.png`;
-	}
 }
 
 function generateQuotationHTML(data, source) {

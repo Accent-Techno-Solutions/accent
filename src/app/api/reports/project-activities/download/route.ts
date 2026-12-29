@@ -1,7 +1,7 @@
 /**
  * GET /api/reports/project-activities/download
  *
- * Renders the project-activities report as a PDF using puppeteer
+ * Renders the project-activities report as a PDF through Browser Run
  * (matching the pattern in /api/admin/invoices/download). Server-side
  * data is fetched, filtered, and passed through the same Project →
  * Discipline → Task → Member tree used by the on-screen report.
@@ -16,9 +16,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import puppeteer, { type Browser } from 'puppeteer';
-import chromium from '@sparticuz/chromium';
-import { blockNonLocalRequests } from '@/lib/pdf-request-guard';
+import { renderPdf } from '@/lib/render-pdf';
 import { getCurrentUser } from '@/utils/api-permissions';
 import { hasPermission } from '@/utils/rbac';
 import { RESOURCES, PERMISSIONS } from '@/utils/permissions';
@@ -34,10 +32,7 @@ import {
 } from '@/app/reports/project-activities/pdf-template';
 
 export const runtime = 'nodejs';
-// Puppeteer + chromium add >10MB; force Node runtime and skip edge caching.
 export const dynamic = 'force-dynamic';
-// Cold invocations must inflate ~50 MB of Chromium first — beyond Vercel's 10–15 s default.
-export const maxDuration = 60;
 
 interface FieldPermissions {
 	modules?: {
@@ -151,7 +146,6 @@ export async function GET(request: Request) {
 	const endDate = searchParams.get('end_date') || '';
 	const discipline = searchParams.get('discipline') || 'all';
 
-	let browser: Browser | undefined;
 	try {
 		const raw = await fetchProjectActivitiesData({ startDate, endDate });
 		const built = buildTree(raw, { startDate, endDate });
@@ -161,9 +155,6 @@ export async function GET(request: Request) {
 		const html = generateReportHTML(tree, kpis, { startDate, endDate });
 		const filename = `${fileBaseFromOptions({ startDate, endDate })}.pdf`;
 
-		// Puppeteer launch: Vercel uses @sparticuz/chromium; local dev uses the
-		// system Chromium.  Same pattern as /api/admin/invoices/download.
-		const isVercel = process.env.VERCEL === '1';
 		const viewport = {
 			deviceScaleFactor: 1,
 			hasTouch: false,
@@ -172,71 +163,23 @@ export async function GET(request: Request) {
 			isMobile: false,
 			width: 1240,
 		};
-		if (isVercel) {
-			// WebGL never helps a 2D print render; disabling graphics the
-			// documented way keeps the swiftshader/angle acceleration flags
-			// out of the arg list. Must happen before chromium.args is read.
-			chromium.setGraphicsMode = false;
-			// Launch as the README prescribes for serverless: pass
-			// chromium.args through puppeteer.defaultArgs with headless:
-			// 'shell'. The bundled headless_shell binary does not support
-			// the "new" headless mode, which is what puppeteer 25 would
-			// pass for headless: true. --no-sandbox ships with the package
-			// list and --disable-dev-shm-usage with puppeteer's own
-			// defaults; both are re-ensured here (mirroring
-			// src/lib/pdf-browser-args.ts) so a small container /dev/shm
-			// can never break the launch.
-			const vercelArgs = [...chromium.args];
-			for (const required of ['--disable-dev-shm-usage', '--no-sandbox']) {
-				if (!vercelArgs.includes(required)) vercelArgs.push(required);
-			}
-			try {
-				browser = await puppeteer.launch({
-					args: await puppeteer.defaultArgs({
-						args: vercelArgs,
-						headless: 'shell',
-					}),
-					defaultViewport: viewport,
-					executablePath: await chromium.executablePath(),
-					headless: 'shell',
-				});
-			} catch (error) {
-				// Separate an inflate/launch failure from the render pipeline:
-				// "Chromium never started" (cold-start budget, missing br
-				// files) vs "PDF generation failed". The stack trace is
-				// logged, never sent back; `browser` stays undefined and the
-				// outer `finally` still closes the browser when there is one.
-				console.error('Error launching PDF browser on Vercel:', error);
-				return NextResponse.json(
-					{ success: false, error: 'Failed to launch the PDF browser' },
-					{ status: 500 }
-				);
-			}
-		} else {
-			browser = await puppeteer.launch({
-				headless: true,
-				defaultViewport: viewport,
-			});
-		}
 
-		const page = await browser.newPage();
-		await page.emulateMediaType('print');
-		await blockNonLocalRequests(page);
-		await page.setContent(html, { waitUntil: 'load' });
-
-		const pdf = await page.pdf({
-			width: '794px', // A4 width in CSS pixels
-			height: '1123px',
-			printBackground: true,
-			margin: {
-				top: '1.2cm',
-				bottom: '1.2cm',
-				left: '1cm',
-				right: '1cm',
+		const pdf = await renderPdf(html, {
+			viewport,
+			pdf: {
+				width: '794px', // A4 width in CSS pixels
+				height: '1123px',
+				printBackground: true,
+				margin: {
+					top: '1.2cm',
+					bottom: '1.2cm',
+					left: '1cm',
+					right: '1cm',
+				},
 			},
 		});
 
-		return new Response(Buffer.from(pdf), {
+		return new Response(pdf, {
 			status: 200,
 			headers: {
 				'Content-Type': 'application/pdf',
@@ -253,13 +196,5 @@ export async function GET(request: Request) {
 			},
 			{ status: 500 }
 		);
-	} finally {
-		if (browser) {
-			try {
-				await browser.close();
-			} catch (closeError) {
-				console.error('Error closing browser:', closeError);
-			}
-		}
 	}
 }
