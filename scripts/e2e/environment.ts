@@ -246,7 +246,7 @@ async function waitForHealth(
 function appChildEnv(target: ResolvedSafety): NodeJS.ProcessEnv {
 	const env: NodeJS.ProcessEnv = { ...process.env };
 	// Inherited URLs and CA paths must not redirect the pool regardless of the
-	// pinned branch variables. `vite dev` loads .env without overriding these.
+	// pinned branch variables. `vite preview` loads .env without overriding these.
 	delete env.DATABASE_URL;
 	delete env.DB_SSL_CA_PATH;
 	return {
@@ -271,11 +271,23 @@ function startAppServer(
 	if (!existsSync(viteBin)) {
 		fail(`Vite CLI not found at ${viteBin}; run pnpm install first.`);
 	}
+	// Browser journeys run the bundle that ships. The dev server serves hundreds
+	// of unbundled modules, so tests click before the page is interactive.
+	const buildOutput = path.join(
+		projectRoot,
+		'.cloudflare',
+		'output',
+		'v1',
+		'config.json'
+	);
+	if (!existsSync(buildOutput)) {
+		fail(`no production build at ${buildOutput}; run pnpm run build first.`);
+	}
 	const child = spawnWithAppLog(
 		process.execPath,
 		[
 			viteBin,
-			'dev',
+			'preview',
 			'--port',
 			String(port),
 			'--strictPort',
@@ -283,7 +295,7 @@ function startAppServer(
 			'127.0.0.1',
 		],
 		{
-			env: appChildEnv(target),
+			env: { ...appChildEnv(target), NODE_ENV: 'production' },
 			cwd: projectRoot,
 		},
 		appLogFile

@@ -41,7 +41,7 @@ Setup order:
 4. `CREATE DATABASE` and fail if it already exists.
 5. Apply the full migration catalog and verify zero pending.
 6. Load `e2e/fixtures/hooks.ts` when present; call its `seed(context)`.
-7. Start `vite dev --strictPort` on loopback, wait for `/api/health`.
+7. Serve the production build with `vite preview --strictPort` on loopback, wait for `/api/health`.
 8. Insert a throwaway user in the disposable database and log in through the real `/api/login` route. A successful response proves the app is not using an inherited database.
 
 Every app and migration branch variable is pinned. `DATABASE_URL` and `DB_SSL_CA_PATH` are removed from the child environment.

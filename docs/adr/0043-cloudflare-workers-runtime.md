@@ -55,5 +55,6 @@ platform-set client IP header is `cf-connecting-ip`.
 - vinext is newer than OpenNext and Next itself. Expect framework upgrades to
   require checking vinext compatibility before upgrading Next.
 - `cf build` does not type-check; `pnpm run typecheck` stays a separate step.
-- Harnesses start `vite dev --strictPort` on a loopback port, and there is no
+- Browser tests run the production bundle through `vite preview`. The Leads
+  harness runs `vite dev`. Both use a loopback port, and there is no
   `.next` directory or dev lock. `NODE_ENV` must not be set in `.env`.

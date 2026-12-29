@@ -146,7 +146,10 @@ export default function SignIn() {
 					</div>
 
 					{/* Form */}
+					{/* POST keeps the password out of the URL when the form is submitted
+					    before hydration attaches handleSubmit. */}
 					<form
+						method="post"
 						onSubmit={handleSubmit}
 						className={`text-left ${isWindows ? 'space-y-4' : 'space-y-5'}`}
 					>
