@@ -41,7 +41,13 @@ async function runPlaywright(
 	playwrightArgs: readonly string[],
 	envOverrides: Partial<NodeJS.ProcessEnv> = {}
 ): Promise<PlaywrightResult> {
-	const cli = path.join(process.cwd(), 'node_modules', 'playwright', 'cli.js');
+	const cli = path.join(
+		process.cwd(),
+		'node_modules',
+		'@playwright',
+		'test',
+		'cli.js'
+	);
 	if (!existsSync(cli)) {
 		throw new Error(
 			`[e2e] Playwright CLI not found at ${cli}; run pnpm install --frozen-lockfile and pnpm exec playwright install chromium.`
