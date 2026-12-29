@@ -38,8 +38,8 @@ const SIGNIN_BACKGROUND = {
 
 export default function SignIn() {
 	const router = useRouter();
-	const [email, setEmail] = useState('');
-	const [password, setPassword] = useState('');
+	// False in the server HTML, true once handleSubmit is attached.
+	const [interactive, setInteractive] = useState(false);
 	const [showPassword, setShowPassword] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState('');
@@ -56,6 +56,8 @@ export default function SignIn() {
 		// Clear any stale session cache when signin page loads
 		clearSessionCache();
 
+		setInteractive(true);
+
 		// Platform detection for styling only - NO auth checks here
 		const platform = navigator.userAgent;
 		const windowsDetected = platform.includes('Windows');
@@ -65,6 +67,9 @@ export default function SignIn() {
 	// Handle login
 	const handleSubmit = async (e) => {
 		e.preventDefault();
+		const form = new FormData(e.currentTarget);
+		const email = form.get('email');
+		const password = form.get('password');
 		setLoading(true);
 		setError('');
 
@@ -145,9 +150,10 @@ export default function SignIn() {
 						/>
 					</div>
 
-					{/* Form */}
-					{/* POST keeps the password out of the URL when the form is submitted
-					    before hydration attaches handleSubmit. */}
+					{/* The inputs are uncontrolled on purpose: hydration resets a
+					    controlled input and wipes text typed or autofilled before it.
+					    POST keeps the password out of the URL if a browser submits the
+					    form before handleSubmit is attached. */}
 					<form
 						method="post"
 						onSubmit={handleSubmit}
@@ -177,8 +183,6 @@ export default function SignIn() {
 								autoComplete="username"
 								required
 								placeholder="username@gmail.com"
-								value={email}
-								onChange={(e) => setEmail(e.target.value)}
 								aria-describedby={error ? 'signin-error' : undefined}
 								className={`w-full rounded-lg border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-colors transition-shadow duration-200 shadow-sm ${
 									isWindows ? 'h-[38px]' : 'h-[42px]'
@@ -202,8 +206,6 @@ export default function SignIn() {
 									autoComplete="current-password"
 									required
 									placeholder="Password"
-									value={password}
-									onChange={(e) => setPassword(e.target.value)}
 									aria-describedby={error ? 'signin-error' : undefined}
 									className={`w-full rounded-lg border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent pr-10 shadow-sm ${
 										isWindows ? 'h-[38px]' : 'h-[42px]'
@@ -238,7 +240,7 @@ export default function SignIn() {
 						{/* Submit */}
 						<button
 							type="submit"
-							disabled={loading}
+							disabled={loading || !interactive}
 							className={`w-full rounded-md bg-primary text-sm font-semibold tracking-wide text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 ${
 								isWindows ? 'h-[40px]' : 'h-[44px]'
 							}`}
